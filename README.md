@@ -1,4 +1,4 @@
-# Mi Recetario v7.0
+# Mi Recetario v7.0.1
 
 ✦ **Hecho con IA · Muse** — esta app fue construida con ayuda de inteligencia artificial (Muse).
 
@@ -17,7 +17,7 @@ Tu recetario personal en el navegador: guarda tus recetas, ajusta las porciones 
 - **Editor completo** con vista previa en vivo, pegado de recetas desde texto, foto por paso y cronómetros de la receta.
 - **Intentos**: registra cómo te quedó cada receta, con foto, calificación y notas; el promedio aparece en la tarjeta.
 - **Diario** de notas de cocina, **conversor** (°C ⇄ °F, tazas ⇄ gramos por ingrediente, cucharadas ⇄ ml, gramos ⇄ onzas) y **estadísticas**.
-- **Apariencia**: tema oscuro, claro o del sistema, y tamaño de texto ajustable.
+- **Apariencia**: tema oscuro, claro o del sistema, tamaño de texto ajustable y tu nombre para el saludo del inicio («Buenas tardes, Nombre, ¿qué cocinamos hoy?»).
 - **PWA instalable**: se añade a la pantalla de inicio, funciona offline y avisa cuando hay una versión nueva (solo actualiza si tú aceptas).
 
 ## Privacidad: tus datos no salen de aquí
@@ -30,7 +30,7 @@ Tu recetario personal en el navegador: guarda tus recetas, ajusta las porciones 
 
 En **Ajustes → Tus datos**:
 
-- **Exportar respaldo** descarga un archivo JSON (formato **5.4**, compatible con las versiones anteriores) con categorías, recetas (incluidas fotos, porciones y ajuste), intentos y diario. La v7.0 añade además un campo `extras` opcional con el plan semanal, la lista de compras y tus preferencias; las versiones anteriores lo ignoran sin romperse.
+- **Exportar respaldo** descarga un archivo JSON (formato **5.4**, compatible con las versiones anteriores) con categorías, recetas (incluidas fotos, porciones y ajuste), intentos y diario. La v7.0.1 añade además un campo `extras` opcional con el plan semanal, la lista de compras y tus preferencias (incluido tu nombre para el saludo); las versiones anteriores lo ignoran sin romperse.
 - **Importar respaldo** valida el archivo antes de tocar nada: si algo está dañado, tus datos quedan como estaban. Si el respaldo no trae intentos o diario, los tuyos se conservan.
 - Actualizar desde la v5.4 o la v6.0 **no pierde datos**: la app reconoce el almacenamiento de las versiones anteriores (localStorage e IndexedDB) y lo migra solo.
 
@@ -56,4 +56,4 @@ python3 -m http.server 8000
 
 ---
 
-✦ Hecho con IA · Muse · Mi Recetario v7.0
+✦ Hecho con IA · Muse · Mi Recetario v7.0.1

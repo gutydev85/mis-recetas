@@ -1,4 +1,4 @@
-/* Mi Recetario v7.0 — rework completo (dashboard, plan semanal, compras
+/* Mi Recetario v7.0.1 — rework completo (dashboard, plan semanal, compras
    global, conversor, estadísticas y modo cocinar inmersivo).
    El formato de respaldo sigue siendo 5.4 y los datos guardados por las
    versiones anteriores (localStorage mr_* / IndexedDB mi-recetario-db /
@@ -9,7 +9,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.0',
+  APP_VERSION: '7.0.1',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -194,8 +194,20 @@ function detectStepTimers(text) {
 function defaultExtras() {
   return {
     plan: {}, shopping: [], recent: [], checkedIngredients: {},
-    cookSession: null, viewMode: 'grid', theme: null, fontScale: 1
+    cookSession: null, viewMode: 'grid', theme: null, fontScale: 1, userName: ''
   };
+}
+const isPlainObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
+function cleanUserName(v) {
+  return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
+}
+function greetingText() {
+  const hour = new Date().getHours();
+  const name = cleanUserName(State.extras && State.extras.userName);
+  const who = name ? ', ' + name : '';
+  if (hour < 7) return '¿Cocinando de madrugada' + who + '? ¿Qué cocinamos hoy?';
+  const greet = hour < 13 ? 'Buenos días' : hour < 21 ? 'Buenas tardes' : 'Buenas noches';
+  return greet + who + ', ¿qué cocinamos hoy?';
 }
 const State = {
   categories: [], recipes: [], attempts: [], notes: [],
@@ -373,9 +385,9 @@ const FileStorage = (() => {
     if (Array.isArray(atts)) State.attempts = atts;
     if (Array.isArray(notes)) State.notes = notes;
     if (settings) {
-      if (settings.sound !== undefined) AudioEngine.enabled = settings.sound !== 'false';
+      if (settings.sound !== undefined) AudioEngine.enabled = settings.sound !== false && settings.sound !== 'false';
       if (settings.timer) lsSet(CONFIG.STORAGE_KEYS.timer, settings.timer);
-      if (settings.extras && typeof settings.extras === 'object')
+      if (isPlainObject(settings.extras))
         State.extras = Object.assign(defaultExtras(), settings.extras);
     }
   }
@@ -496,7 +508,7 @@ const Storage = {
     if (Array.isArray(data.recipes)) State.recipes = data.recipes;
     if (Array.isArray(data.attempts)) State.attempts = data.attempts;
     if (Array.isArray(data.notes)) State.notes = data.notes;
-    if (data.extras && typeof data.extras === 'object')
+    if (isPlainObject(data.extras))
       State.extras = Object.assign(defaultExtras(), data.extras);
   },
   async load() {
@@ -517,6 +529,10 @@ const Storage = {
           const localExtras = this.readLocal().extras;
           if (localExtras) this.apply({ extras: localExtras });
         }
+      } else if (isPlainObject(fromDb.extras)) {
+        // Solo extras en IndexedDB (p. ej. nombre/plan): no perderlos al
+        // migrar o al crear las categorías base de la primera instalación.
+        this.apply({ extras: fromDb.extras });
       }
     } catch (e) { console.warn('IndexedDB no disponible, usando localStorage'); }
     if (!loaded) {
@@ -617,7 +633,7 @@ const Storage = {
     r.etiquetas = r.etiquetas.filter(t => typeof t === 'string' && t.trim())
       .map(t => t.trim().slice(0, 30)).slice(0, 12);
     if (!['facil', 'media', 'dificil'].includes(r.dificultad)) delete r.dificultad;
-    const stepCount = String(r.pasos).split(/\r?\n/).length;
+    const stepCount = parseLines(r.pasos).length;
     r.stepDone = r.stepDone.map(Boolean).slice(0, stepCount);
     while (r.stepDone.length < stepCount) r.stepDone.push(false);
     r.stepPhotos = r.stepPhotos.slice(0, stepCount);
@@ -654,9 +670,36 @@ const Storage = {
       }));
     if (!Array.isArray(ex.recent)) ex.recent = [];
     ex.recent = ex.recent.filter(id => recipeIds.has(id)).slice(0, 12);
-    if (!ex.checkedIngredients || typeof ex.checkedIngredients !== 'object') ex.checkedIngredients = {};
-    if (ex.cookSession && !recipeIds.has(ex.cookSession.recipeId)) ex.cookSession = null;
+    if (!isPlainObject(ex.checkedIngredients)) ex.checkedIngredients = {};
+    Object.keys(ex.checkedIngredients).forEach(recipeId => {
+      const list = ex.checkedIngredients[recipeId];
+      if (!recipeIds.has(recipeId) || !Array.isArray(list)) {
+        delete ex.checkedIngredients[recipeId];
+        return;
+      }
+      ex.checkedIngredients[recipeId] = Array.from(new Set(
+        list.map(n => parseInt(n, 10)).filter(n => Number.isInteger(n) && n >= 0)));
+    });
+    if (!isPlainObject(ex.cookSession) || !recipeIds.has(ex.cookSession.recipeId)) {
+      ex.cookSession = null;
+    } else {
+      const cs = ex.cookSession;
+      ex.cookSession = {
+        recipeId: cs.recipeId,
+        step: Math.max(0, parseInt(cs.step, 10) || 0),
+        portions: Math.max(1, Math.min(200, parseInt(cs.portions, 10) || 1)),
+        phase: ['mise', 'step', 'finish'].includes(cs.phase) ? cs.phase : 'mise',
+        miseChecked: Array.isArray(cs.miseChecked)
+          ? Array.from(new Set(cs.miseChecked.map(n => parseInt(n, 10))
+              .filter(n => Number.isInteger(n) && n >= 0))) : [],
+        startedAt: Number.isFinite(cs.startedAt) && cs.startedAt > 0 ? cs.startedAt : Date.now()
+      };
+    }
     if (ex.viewMode !== 'list') ex.viewMode = 'grid';
+    if (!['dark', 'light', 'system'].includes(ex.theme)) ex.theme = null;
+    ex.fontScale = Number.isFinite(ex.fontScale)
+      ? Math.max(0.85, Math.min(1.3, ex.fontScale)) : 1;
+    ex.userName = cleanUserName(ex.userName);
     State.extras = ex;
   },
   normalizeAll() {
@@ -671,6 +714,7 @@ const Storage = {
       if (typeof c.nombre !== 'string' || !c.nombre.trim()) c.nombre = 'Sin nombre';
       return c;
     });
+    State.recipes = State.recipes.filter(isPlainObject);
     const seenRecipes = new Set();
     State.recipes.forEach(r => {
       this.normalizeRecipe(r);
@@ -736,6 +780,12 @@ const DataIO = {
       throw new Error('Los intentos del respaldo están dañados');
     if (data.notes !== undefined && !Array.isArray(data.notes))
       throw new Error('Las notas del respaldo están dañadas');
+    if (data.extras !== undefined && !isPlainObject(data.extras))
+      throw new Error('Las preferencias del respaldo están dañadas');
+    const damaged = list => Array.isArray(list) && list.some(x => !isPlainObject(x));
+    if (damaged(data.categories) || damaged(data.recipes) ||
+        damaged(data.attempts) || damaged(data.notes))
+      throw new Error('El respaldo trae registros dañados');
     const clean = clone({
       categories: data.categories, recipes: data.recipes,
       attempts: data.attempts || [], notes: data.notes || []
@@ -758,21 +808,24 @@ const DataIO = {
       categories: State.categories, recipes: State.recipes,
       attempts: State.attempts, notes: State.notes, extras: State.extras
     };
-    State.categories = clean.categories; State.recipes = clean.recipes;
-    State.attempts = clean.attempts; State.notes = clean.notes;
-    if (data.extras && typeof data.extras === 'object')
-      State.extras = Object.assign(defaultExtras(), clone(data.extras));
-    Storage.normalizeAll();
-    const result = {
-      categories: State.categories, recipes: State.recipes,
-      attempts: State.attempts, notes: State.notes, extras: State.extras,
-      hasAttempts: data.attempts !== undefined,
-      hasNotes: data.notes !== undefined,
-      hasExtras: !!(data.extras && typeof data.extras === 'object')
-    };
-    State.categories = keep.categories; State.recipes = keep.recipes;
-    State.attempts = keep.attempts; State.notes = keep.notes; State.extras = keep.extras;
-    return result;
+    try {
+      State.categories = clean.categories; State.recipes = clean.recipes;
+      State.attempts = clean.attempts; State.notes = clean.notes;
+      if (isPlainObject(data.extras))
+        State.extras = Object.assign(defaultExtras(), clone(data.extras));
+      Storage.normalizeAll();
+      return {
+        categories: State.categories, recipes: State.recipes,
+        attempts: State.attempts, notes: State.notes, extras: State.extras,
+        hasAttempts: data.attempts !== undefined,
+        hasNotes: data.notes !== undefined,
+        hasExtras: isPlainObject(data.extras)
+      };
+    } finally {
+      // Validar nunca debe tocar los datos actuales, ni si algo truena.
+      State.categories = keep.categories; State.recipes = keep.recipes;
+      State.attempts = keep.attempts; State.notes = keep.notes; State.extras = keep.extras;
+    }
   },
   async applyImport(clean) {
     const snapshot = clone({
@@ -823,7 +876,9 @@ const DataIO = {
         'El archivo trae ' + parts.join(', ') + '. Reemplazará tus datos actuales.' + keepNote + ' ¿Continuar?',
         'Importar');
       if (!go) return;
-      const ok = await this.applyImport(clean);
+      let ok = false;
+      try { ok = await this.applyImport(clean); }
+      catch (err) { console.error('Error importando respaldo', err); }
       if (!ok) {
         Toast.show('No se pudo importar: espacio lleno. Tus datos quedaron como estaban.', Icons.warn);
         return;
@@ -889,24 +944,34 @@ function hydrateMedia(root) {
     if (url) el.src = url;
   });
 }
-function mediaHtml(recipe, cls) {
+function mediaHtml(recipe, cls, controls) {
   const src = safeMediaSrc(recipe.fotoPath);
   const isVideo = recipe.mediaType === 'video' || /\.(mp4|webm|ogg|mov)$/i.test(src);
   if (!src) return '<div class="ph" aria-hidden="true">' + Icons.utensils + '</div>';
+  const videoAttrs = controls ? ' controls playsinline preload="metadata"'
+    : ' muted loop playsinline preload="metadata"';
   if (src.startsWith('fs:')) {
     const name = esc(src.slice(3));
     return isVideo
-      ? '<video data-fs="' + name + '" muted loop playsinline preload="metadata"></video>'
+      ? '<video data-fs="' + name + '"' + videoAttrs + '></video>'
       : '<img data-fs="' + name + '" alt="" loading="lazy" decoding="async">';
   }
   return isVideo
-    ? '<video src="' + esc(src) + '" muted loop playsinline preload="metadata"></video>'
+    ? '<video src="' + esc(src) + '"' + videoAttrs + '></video>'
     : '<img src="' + esc(src) + '" alt="" loading="lazy" decoding="async" class="' + (cls || '') + '">';
+}
+function photoHtml(src, alt, cls) {
+  const safe = safeMediaSrc(src);
+  if (!safe) return '';
+  if (safe.startsWith('fs:'))
+    return '<img data-fs="' + esc(safe.slice(3)) + '" alt="' + esc(alt || '') + '" loading="lazy">';
+  return '<img src="' + esc(safe) + '" alt="' + esc(alt || '') + '" loading="lazy"' +
+    (cls ? ' class="' + esc(cls) + '"' : '') + '>';
 }
 
 /* ================= Toast y modal ================= */
 const Toast = {
-  _timer: null,
+  _timer: null, _hideTimer: null,
   show(text, icon, opts) {
     opts = opts || {};
     const el = byId('toast');
@@ -918,6 +983,7 @@ const Toast = {
       btn.textContent = opts.actionLabel;
       btn.onclick = () => { this.hide(); opts.onAction(); };
     } else { btn.hidden = true; btn.onclick = null; }
+    clearTimeout(this._hideTimer);
     el.hidden = false;
     requestAnimationFrame(() => el.classList.add('show'));
     clearTimeout(this._timer);
@@ -926,12 +992,14 @@ const Toast = {
   hide() {
     const el = byId('toast');
     el.classList.remove('show');
-    setTimeout(() => { el.hidden = true; }, 260);
+    clearTimeout(this._hideTimer);
+    this._hideTimer = setTimeout(() => { el.hidden = true; }, 260);
   }
 };
 const Modal = {
   _resolve: null, _lastFocus: null,
   confirm(title, text, confirmLabel) {
+    if (this._resolve) return Promise.resolve(false);
     return new Promise(resolve => {
       this._resolve = resolve;
       this._lastFocus = document.activeElement;
@@ -946,7 +1014,7 @@ const Modal = {
   },
   close(result) {
     byId('modalOverlay').hidden = true;
-    if (this._lastFocus && this._lastFocus.focus) this._lastFocus.focus();
+    if (this._lastFocus && this._lastFocus.isConnected && this._lastFocus.focus) this._lastFocus.focus();
     if (this._resolve) { const r = this._resolve; this._resolve = null; r(!!result); }
   }
 };
@@ -987,6 +1055,8 @@ const Timers = {
     else if (!this.list.some(t => t.legacy)) lsDel(CONFIG.STORAGE_KEYS.timer);
   },
   add(name, seconds, recipeId) {
+    seconds = Math.round(Number(seconds));
+    if (!Number.isFinite(seconds) || seconds <= 0) return null;
     const t = {
       id: generateId('tm'), name: name || 'Temporizador',
       recipeId: recipeId || '', durationSeconds: Math.round(seconds),
@@ -1121,14 +1191,17 @@ function badgesHtml(recipe) {
     h += '<span class="badge">' + Icons.tag + esc(t) + '</span>');
   return h;
 }
-function recipeCardHtml(recipe) {
-  return '<button type="button" class="recipe-card" data-action="open-recipe" data-id="' + esc(recipe.id) + '">' +
-    '<span class="thumb">' + mediaHtml(recipe) +
-      '<span class="fav-dot' + (recipe.favorito ? ' on' : '') + '" data-action="toggle-fav" data-id="' + esc(recipe.id) +
-      '" role="button" aria-label="' + (recipe.favorito ? 'Quitar de favoritos' : 'Marcar favorita') + '">' + Icons.heart + '</span>' +
-    '</span>' +
+function recipeCardHtml(recipe, preview) {
+  const fav = preview
+    ? '<span class="fav-dot' + (recipe.favorito ? ' on' : '') + '" aria-hidden="true">' + Icons.heart + '</span>'
+    : '<span class="fav-dot' + (recipe.favorito ? ' on' : '') + '" data-action="toggle-fav" data-id="' + esc(recipe.id) +
+      '" role="button" tabindex="0" aria-label="' + (recipe.favorito ? 'Quitar de favoritos' : 'Marcar favorita') + '">' + Icons.heart + '</span>';
+  const inner = '<span class="thumb">' + mediaHtml(recipe) + fav + '</span>' +
     '<span class="body"><h3>' + esc(recipe.nombre) + '</h3>' +
-    '<span class="badges">' + badgesHtml(recipe) + '</span></span></button>';
+    '<span class="badges">' + badgesHtml(recipe) + '</span></span>';
+  return preview
+    ? '<div class="recipe-card" aria-hidden="true">' + inner + '</div>'
+    : '<button type="button" class="recipe-card" data-action="open-recipe" data-id="' + esc(recipe.id) + '">' + inner + '</button>';
 }
 function touchRecent(id) {
   State.extras.recent = [id, ...State.extras.recent.filter(x => x !== id)].slice(0, 12);
@@ -1245,9 +1318,7 @@ function viewHome() {
   const featured = favs.find(r => safeMediaSrc(r.fotoPath)) || recipes.find(r => safeMediaSrc(r.fotoPath)) || recipes[0];
   const session = State.extras.cookSession;
   const sessionRecipe = session && recipeById(session.recipeId);
-  const hour = new Date().getHours();
-  const greet = hour < 7 ? '¿Cocinando de madrugada?' : hour < 13 ? 'Buenos días'
-    : hour < 21 ? 'Buenas tardes' : 'Buenas noches';
+  const greet = greetingText();
   let h = '<div class="view">';
   if (featured) {
     h += '<section class="hero"><div class="hero-text">' +
@@ -1255,7 +1326,7 @@ function viewHome() {
       '<h2>' + esc(featured.nombre) + '</h2>' +
       '<p>' + esc(catName(featured.categoriaId)) +
         (featured.tiempoMinutos ? ' · ' + featured.tiempoMinutos + ' minutos' : '') +
-        ' · ' + featured.porciones + ' porciones. ' + esc(greet) + ', ¿qué cocinamos hoy?</p>' +
+        ' · ' + featured.porciones + ' porciones. ' + esc(greet) + '</p>' +
       '<div class="hero-actions">' +
         '<button type="button" class="btn btn-primary" data-action="cook" data-id="' + esc(featured.id) + '">' + Icons.chef + ' Cocinar ahora</button>' +
         '<button type="button" class="btn btn-ghost" data-action="surprise">' + Icons.shuffle + ' Sorpréndeme</button>' +
@@ -1263,9 +1334,9 @@ function viewHome() {
       '<div class="hero-media">' + mediaHtml(featured) + '</div></section>';
   } else {
     h += '<section class="hero"><div class="hero-text">' +
-      '<span class="eyebrow">Mi Recetario v7.0</span>' +
+      '<span class="eyebrow">Mi Recetario v7.0.1</span>' +
       '<h2>Tu cocina, tu ritmo</h2>' +
-      '<p>Guarda tus recetas, ajusta porciones, planifica la semana y cocina paso a paso. ' +
+      '<p>' + esc(greet) + ' Guarda tus recetas, ajusta porciones, planifica la semana y cocina paso a paso. ' +
       'Todo funciona sin conexión y tus datos no salen de este dispositivo.</p>' +
       '<div class="hero-actions">' +
         '<button type="button" class="btn btn-primary" data-action="new-recipe">' + Icons.plus + ' Crear mi primera receta</button>' +
@@ -1318,7 +1389,7 @@ function viewHome() {
     toolCard('attempts', Icons.chart, 'Mis intentos', 'Lo que ya cocinaste, con foto y nota') +
     '</div></section>';
   h += '<p style="text-align:center;color:var(--text-3);margin:38px 0 6px;font-weight:650">' +
-    esc(AI_CREDIT) + ' · Mi Recetario v7.0</p>';
+    esc(AI_CREDIT) + ' · Mi Recetario v7.0.1</p>';
   h += '</div>';
   setTimeout(bindSearch, 0);
   return h;
@@ -1400,7 +1471,7 @@ function viewDetail() {
   const portions = currentPortions(r);
   const ingredients = scaledIngredients(r, portions).split(/\r?\n/);
   const checked = new Set((State.extras.checkedIngredients[r.id] || []));
-  const steps = String(r.pasos).split(/\r?\n/);
+  const steps = parseLines(r.pasos);
   const attempts = attemptsOf(r.id);
   const avg = avgRating(r.id);
   let h = '<div class="view">';
@@ -1410,7 +1481,7 @@ function viewDetail() {
     '<button type="button" class="icon-btn' + (r.favorito ? ' fav-on' : '') + '" data-action="toggle-fav" data-id="' + esc(r.id) + '" aria-label="Favorita">' + Icons.heart + '</button>' +
     '<button type="button" class="icon-btn" data-action="edit-recipe" data-id="' + esc(r.id) + '" aria-label="Editar receta">' + Icons.edit + '</button>' +
     '</div>';
-  h += '<section class="detail-hero">' + mediaHtml(r) +
+  h += '<section class="detail-hero">' + mediaHtml(r, '', true) +
     '<div class="shade"><h1>' + esc(r.nombre) + '</h1><div class="badges">' + badgesHtml(r) + '</div></div></section>';
   h += '<div class="action-row">' +
     '<button type="button" class="btn btn-primary" data-action="cook" data-id="' + esc(r.id) + '">' + Icons.chef + ' Cocinar</button>' +
@@ -1465,7 +1536,7 @@ function viewDetail() {
       return '<li class="step-item' + (r.stepDone[i] ? ' done' : '') + '">' +
         '<span class="step-num">' + (i + 1) + '</span>' +
         '<div class="grow"><div class="step-text">' + esc(t) + '</div>' +
-        (photo ? '<img src="' + esc(photo) + '" alt="Foto del paso ' + (i + 1) + '" loading="lazy">' : '') +
+        (photo ? photoHtml(photo, 'Foto del paso ' + (i + 1)) : '') +
         (detected.length ? '<div class="cook-chips" style="justify-content:flex-start;margin-top:12px">' +
           detected.map(d => '<button type="button" class="btn btn-soft btn-small" data-action="start-detected-timer" data-seconds="' + d.seconds +
             '" data-name="' + esc(r.nombre + ' · paso ' + (i + 1)) + '">' + Icons.clock + ' ' + d.label + '</button>').join('') + '</div>' : '') +
@@ -1489,7 +1560,7 @@ function attemptCardHtml(a, showRecipe) {
   const recipe = recipeById(a.recipeId);
   const photo = safeMediaSrc(a.photo);
   return '<article class="attempt-card">' +
-    (photo ? '<img src="' + esc(photo) + '" alt="Foto del intento" loading="lazy">' : '') +
+    (photo ? photoHtml(photo, 'Foto del intento') : '') +
     '<div class="grow" style="flex:1;min-width:0">' +
     (showRecipe && recipe ? '<div style="font-weight:800">' + esc(recipe.nombre) + '</div>' : '') +
     '<div>' + starsHtml(a.rating || 0) + ' <span style="color:var(--text-3);font-size:.86rem">' + fmtDate(a.date) + '</span></div>' +
@@ -1623,7 +1694,7 @@ function viewEditor() {
     '<button type="submit" class="btn btn-primary">' + Icons.save + ' Guardar receta</button>' +
     '<button type="button" class="btn btn-ghost" data-action="editor-cancel">Cancelar</button></div>';
   h += '</form><aside class="preview-card"><div class="section-head"><h2>Vista previa</h2></div>' +
-    '<div id="editorPreview">' + recipeCardHtml(Object.assign({}, d, { id: d.id || 'preview' })) + '</div>' +
+    '<div id="editorPreview">' + recipeCardHtml(Object.assign({}, d, { id: d.id || 'preview' }), true) + '</div>' +
     '<p style="color:var(--text-3);font-size:.88rem;line-height:1.5">Así se verá en tu colección. ' +
     'La vista previa se actualiza mientras escribes.</p></aside></div></div>';
   return h;
@@ -1635,7 +1706,7 @@ function stepPhotosEditorHtml(d) {
     steps.map((s, i) => {
       const photo = safeMediaSrc((d.stepPhotos || [])[i]);
       return '<div class="list-row" style="margin-bottom:8px">' +
-        (photo ? '<img src="' + esc(photo) + '" alt="">' : '') +
+        (photo ? photoHtml(photo, '') : '') +
         '<div class="grow"><div class="t">Paso ' + (i + 1) + '</div><div class="d">' + esc(s.slice(0, 70)) + '</div></div>' +
         '<label class="btn btn-soft btn-small" style="cursor:pointer">' + (photo ? 'Cambiar' : 'Añadir') +
         '<input type="file" accept="image/*" hidden data-step-photo="' + i + '"></label>' +
@@ -1681,7 +1752,7 @@ function bindEditor() {
   const refreshPreview = debounce(() => {
     readEditorDraft();
     const prev = byId('editorPreview');
-    if (prev) prev.innerHTML = recipeCardHtml(Object.assign({}, editorDraft, { id: editorDraft.id || 'preview' }));
+    if (prev) prev.innerHTML = recipeCardHtml(Object.assign({}, editorDraft, { id: editorDraft.id || 'preview' }), true);
     const box = byId('stepPhotosBox');
     if (box && document.activeElement !== byId('fPasos')) box.innerHTML = stepPhotosEditorHtml(editorDraft);
     bindStepPhotoInputs();
@@ -2025,7 +2096,9 @@ function bindConverter() {
 /* ================= Vista: ajustes ================= */
 function viewSettings() {
   const theme = lsGet(CONFIG.STORAGE_KEYS.theme) || 'dark';
-  const fontScale = parseFloat(lsGet(CONFIG.STORAGE_KEYS.fontScale) || '1');
+  const rawFontScale = parseFloat(lsGet(CONFIG.STORAGE_KEYS.fontScale) || '1');
+  const fontScale = Number.isFinite(rawFontScale)
+    ? Math.max(0.85, Math.min(1.3, rawFontScale)) : 1;
   const sound = AudioEngine.enabled;
   const notif = lsGet(CONFIG.STORAGE_KEYS.notifications) === 'true';
   const autoRead = lsGet(CONFIG.STORAGE_KEYS.autoRead) !== 'false';
@@ -2036,6 +2109,11 @@ function viewSettings() {
   let h = '<div class="view"><div class="page-head"><div class="grow">' +
     '<span class="eyebrow">A tu manera</span><h1 class="page-title">Ajustes</h1></div></div>';
   h += '<section class="card pad" style="margin-bottom:18px"><h2 style="font-family:var(--font-display);margin:0 0 14px">Apariencia</h2>' +
+    '<div class="field"><label for="userName">Tu nombre</label>' +
+    '<input id="userName" class="input" type="text" maxlength="40" autocomplete="name" ' +
+    'placeholder="Ej. Alex" value="' + esc(cleanUserName(State.extras.userName)) + '">' +
+    '<div class="hint">Para el saludo del inicio: «' + esc(greetingText()) + '» ' +
+    'Déjalo vacío para un saludo sin nombre. Se guarda en este dispositivo y en tu respaldo.</div></div>' +
     '<div class="field"><label>Tema</label><div class="seg" role="group" aria-label="Tema">' +
     [['dark', 'Oscuro'], ['light', 'Claro'], ['system', 'Sistema']].map(([v, l]) =>
       '<button type="button" data-action="set-theme" data-theme="' + v + '"' + (theme === v ? ' class="active"' : '') + '>' + l + '</button>').join('') +
@@ -2074,7 +2152,7 @@ function viewSettings() {
   h += '<div style="margin-top:18px"><button type="button" class="btn btn-ghost" data-action="clear-all" style="color:var(--danger)">' +
     Icons.trash + ' Borrar todos los datos</button></div></section>';
   h += '<section class="card pad"><h2 style="font-family:var(--font-display);margin:0 0 10px">Acerca de</h2>' +
-    '<p style="color:var(--text-2);line-height:1.6;margin:0 0 8px"><strong>Mi Recetario v7.0</strong> — tu recetario personal, ' +
+    '<p style="color:var(--text-2);line-height:1.6;margin:0 0 8px"><strong>Mi Recetario v7.0.1</strong> — tu recetario personal, ' +
     'sin conexión y sin cuentas. Formato de respaldo 5.4, compatible con las versiones anteriores.</p>' +
     '<p style="margin:0;font-weight:750;color:var(--accent-2)">' + esc(AI_CREDIT) + '</p>' +
     '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">' +
@@ -2092,6 +2170,22 @@ function switchRow(key, title, desc, on) {
     '" role="switch" aria-checked="' + !!on + '" aria-label="' + esc(title) + '"></button></div>';
 }
 function bindSettings() {
+  const nameInput = byId('userName');
+  if (nameInput) {
+    const saveName = () => {
+      State.extras.userName = cleanUserName(nameInput.value);
+      Storage.saveDebounced();
+    };
+    nameInput.addEventListener('input', saveName);
+    nameInput.addEventListener('change', () => {
+      saveName();
+      nameInput.value = State.extras.userName;
+      Storage.save();
+      Toast.show(State.extras.userName
+        ? 'Nombre guardado: ' + State.extras.userName
+        : 'Saludo sin nombre', Icons.check);
+    });
+  }
   const range = byId('fontScale');
   if (range) range.addEventListener('input', () => {
     const v = parseFloat(range.value);
@@ -2109,6 +2203,7 @@ function bindSettings() {
   } else if (info) info.textContent = '';
 }
 function applyTheme(theme) {
+  if (!['dark', 'light', 'system'].includes(theme)) theme = 'dark';
   lsSet(CONFIG.STORAGE_KEYS.theme, theme);
   const resolved = theme === 'system'
     ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
@@ -2244,7 +2339,7 @@ const Cook = {
       const detected = detectStepTimers(text);
       body = '<span class="cook-step-label">Paso ' + (this.step + 1) + ' de ' + total + '</span>' +
         '<p class="cook-step-text">' + this.highlightStep(text) + '</p>' +
-        (photo ? '<img class="cook-photo" src="' + esc(photo) + '" alt="Foto del paso ' + (this.step + 1) + '">' : '') +
+        (photo ? photoHtml(photo, 'Foto del paso ' + (this.step + 1), 'cook-photo') : '') +
         (detected.length
           ? '<div class="cook-chips">' + detected.map(d =>
               '<button type="button" class="btn btn-primary" data-action="start-detected-timer" data-seconds="' + d.seconds +
@@ -2289,6 +2384,7 @@ const Cook = {
       '<div id="cookPanelSlot"></div>' +
       '</section>';
     Timers.renderCookTimers();
+    hydrateMedia(byId('cookRoot'));
     this.bindCook();
     if (this.phase === 'finish') {
       bindAttemptForm(r.id, () => this.exit(true));
@@ -2322,7 +2418,8 @@ const Cook = {
   next() {
     const total = this.steps().length;
     if (this.phase === 'mise') {
-      this.phase = 'step'; this.step = 0;
+      if (total === 0) { this.phase = 'finish'; AudioEngine.success(); }
+      else { this.phase = 'step'; this.step = 0; }
     } else if (this.step < total - 1) {
       this.markStepDone(this.step);
       this.step++;
@@ -2337,15 +2434,18 @@ const Cook = {
     if (this.phase === 'step' && lsGet(CONFIG.STORAGE_KEYS.autoRead) !== 'false') this.readStep();
   },
   prev() {
-    if (this.phase === 'finish') { this.phase = 'step'; }
+    if (this.phase === 'finish') { this.phase = this.steps().length ? 'step' : 'mise'; }
     else if (this.phase === 'step' && this.step > 0) this.step--;
     else if (this.phase === 'step') this.phase = 'mise';
     this.persistSession();
     this.render();
   },
   goto(i) {
-    this.phase = 'step';
-    this.step = Math.max(0, Math.min(i, this.steps().length - 1));
+    if (!this.steps().length) { this.phase = 'mise'; this.step = 0; }
+    else {
+      this.phase = 'step';
+      this.step = Math.max(0, Math.min(parseInt(i, 10) || 0, this.steps().length - 1));
+    }
     this.persistSession();
     this.render();
   },
@@ -2515,7 +2615,7 @@ function printRecipe(recipe) {
     '</ul><h2>Preparación</h2><ol>' +
     parseLines(recipe.pasos).map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>' +
     (recipe.notaFinal ? '<h2>Nota</h2><p>' + esc(recipe.notaFinal) + '</p>' : '') +
-    '<footer>Mi Recetario v7.0 · ' + esc(AI_CREDIT) + '</footer></body></html>');
+    '<footer>Mi Recetario v7.0.1 · ' + esc(AI_CREDIT) + '</footer></body></html>');
   w.document.close();
   w.focus();
   setTimeout(() => w.print(), 350);
@@ -2540,6 +2640,7 @@ function openRecipe(id) {
   goView('detail');
 }
 function manageCategories() {
+  if (State.view === 'editor' && editorDraft && byId('recipeForm')) readEditorDraft();
   State.view = 'settings';
   render();
   const slot = document.createElement('div');
@@ -2553,16 +2654,19 @@ function manageCategories() {
         '<button type="button" class="icon-btn" data-action="cat-delete" data-id="' + esc(c.id) + '" aria-label="Eliminar ' + esc(c.nombre) + '">' + Icons.trash + '</button></div>';
     }).join('') +
     '<form id="catAddForm" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">' +
-    '<input id="catAddInput" class="input" style="flex:1;min-width:180px" placeholder="Nueva categoría: Antojos, Bebidas…" aria-label="Nueva categoría">' +
-    '<button type="submit" class="btn btn-primary">' + Icons.plus + ' Añadir</button></form></section>';
-  const root = byId('viewRoot');
-  root.insertBefore(slot.firstChild, root.querySelector('.view').children[1] || null);
+    '<input id="catAddInput" class="input" maxlength="60" style="flex:1;min-width:180px" placeholder="Nueva categoría: Antojos, Bebidas…" aria-label="Nueva categoría">' +
+    '<button type="submit" class="btn btn-primary">' + Icons.plus + ' Añadir</button></form>' +
+    (editorDraft ? '<div style="margin-top:14px"><button type="button" class="btn btn-soft" data-action="nav" data-view="editor">' +
+      Icons.back + ' Volver al editor</button></div>' : '') +
+    '</section>';
+  const view = byId('viewRoot').querySelector('.view');
+  view.insertBefore(slot.firstChild, view.children[1] || null);
   const form = byId('catAddForm');
   if (form) form.addEventListener('submit', async e => {
     e.preventDefault();
     const name = byId('catAddInput').value.trim();
     if (!name) return;
-    State.categories.push({ id: generateId('c'), nombre: name });
+    State.categories.push({ id: generateId('c'), nombre: name.slice(0, 60) });
     await Storage.save();
     manageCategories();
     Toast.show('Categoría creada', Icons.check);
@@ -2571,7 +2675,7 @@ function manageCategories() {
   if (mgr) mgr.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-document.addEventListener('click', async e => {
+async function handleActionClick(e) {
   const el = e.target.closest('[data-action]');
   if (!el) return;
   const action = el.dataset.action;
@@ -2732,9 +2836,26 @@ document.addEventListener('click', async e => {
       if (!recipe) break;
       const idx = State.recipes.findIndex(r => r.id === recipe.id);
       const removed = clone(recipe);
+      const removedAttempts = clone(State.attempts);
+      const removedExtras = clone(State.extras);
       const ok = await deleteWithUndo('«' + recipe.nombre + '»',
-        () => { State.recipes = State.recipes.filter(r => r.id !== recipe.id); },
-        () => { State.recipes.splice(Math.min(idx, State.recipes.length), 0, removed); });
+        () => {
+          State.recipes = State.recipes.filter(r => r.id !== recipe.id);
+          State.attempts = State.attempts.filter(a => a.recipeId !== recipe.id);
+          DAYS.forEach(([day]) => {
+            State.extras.plan[day] = (State.extras.plan[day] || [])
+              .filter(e => e.recipeId !== recipe.id);
+          });
+          State.extras.recent = State.extras.recent.filter(x => x !== recipe.id);
+          delete State.extras.checkedIngredients[recipe.id];
+          if (State.extras.cookSession && State.extras.cookSession.recipeId === recipe.id)
+            State.extras.cookSession = null;
+        },
+        () => {
+          State.recipes.splice(Math.min(idx, State.recipes.length), 0, removed);
+          State.attempts = removedAttempts;
+          State.extras = removedExtras;
+        });
       if (ok) goView('recipes');
       break;
     }
@@ -2750,6 +2871,8 @@ document.addEventListener('click', async e => {
     case 'attempt-cancel': {
       const slot = byId('attemptFormSlot');
       if (slot) slot.innerHTML = '';
+      const cookSlot = byId('cookFinishSlot');
+      if (cookSlot) cookSlot.innerHTML = '';
       break;
     }
     case 'delete-attempt': {
@@ -2873,7 +2996,7 @@ document.addEventListener('click', async e => {
       if (!cat) break;
       const name = window.prompt('Nuevo nombre para la categoría', cat.nombre);
       if (name && name.trim()) {
-        cat.nombre = name.trim();
+        cat.nombre = name.trim().slice(0, 60);
         await Storage.save();
         manageCategories();
       }
@@ -2954,6 +3077,12 @@ document.addEventListener('click', async e => {
     }
     case 'install': promptInstall(); break;
   }
+}
+document.addEventListener('click', e => {
+  handleActionClick(e).catch(err => {
+    console.error('Error en la acción', err);
+    Toast.show('Algo salió mal. Tus datos siguen guardados.', Icons.warn);
+  });
 });
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'noteForm') return;
@@ -2972,6 +3101,12 @@ document.addEventListener('submit', async e => {
   Toast.show('Nota guardada', Icons.check);
 });
 document.addEventListener('keydown', e => {
+  const favDot = e.target && e.target.closest ? e.target.closest('.fav-dot[data-action]') : null;
+  if (favDot && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    favDot.click();
+    return;
+  }
   if (!byId('modalOverlay').hidden) {
     if (e.key === 'Escape') Modal.close(false);
     if (e.key === 'Tab') {
@@ -3059,12 +3194,27 @@ function setupPWA() {
 /* ================= Arranque ================= */
 async function init() {
   applyTheme(lsGet(CONFIG.STORAGE_KEYS.theme) || 'dark');
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-color-scheme: light)');
+    const onSystemTheme = () => {
+      if (lsGet(CONFIG.STORAGE_KEYS.theme) === 'system') applyTheme('system');
+    };
+    if (mq.addEventListener) mq.addEventListener('change', onSystemTheme);
+    else if (mq.addListener) mq.addListener(onSystemTheme);
+  }
   State.sortMode = lsGet(CONFIG.STORAGE_KEYS.sort) || 'original';
   try { State.portionsMap = JSON.parse(lsGet(CONFIG.STORAGE_KEYS.portions) || '{}') || {}; }
   catch (e) { State.portionsMap = {}; }
-  await FileStorage.init();
-  await Storage.load();
-  Timers.load();
+  if (!isPlainObject(State.portionsMap)) State.portionsMap = {};
+  try {
+    await FileStorage.init();
+    await Storage.load();
+    Timers.load();
+  } catch (err) {
+    console.error('Error al cargar los datos', err);
+    try { Storage.normalizeAll(); } catch (e) {}
+    setTimeout(() => Toast.show('Hubo un problema cargando tus datos. Exporta un respaldo si puedes.', Icons.warn), 600);
+  }
   // Atajos del manifest y enlaces profundos
   const params = new URLSearchParams(window.location.search);
   if (params.get('accion') === 'nueva-receta') {

@@ -1,4 +1,4 @@
-/* Mi Recetario v7.0 — sistema visual cálido ámbar/crema.
+/* Mi Recetario v7.0.1 — sistema visual cálido ámbar/crema.
    Tema oscuro por defecto, claro y sistema; sin frameworks. */
 :root{
   --font-scale:1;
@@ -34,6 +34,7 @@ html[data-theme="light"]{
   --shadow-lg:0 24px 60px rgba(90,55,10,.22);
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{font-size:calc(16px * var(--font-scale));scroll-behavior:smooth}
 body{
   margin:0;font-family:var(--font-body);color:var(--text);
