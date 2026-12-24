@@ -1,14 +1,102 @@
 {
-  "name": "Mi Recetario",
-  "short_name": "Recetario",
-  "description": "Tu recetario personal. Sin conexion, sin anuncios, sin servidores.",
-  "start_url": ".",
+  "background_color": "#171008",
+  "categories": [
+    "food",
+    "productivity"
+  ],
+  "description": "Tu recetario personal: porciones ajustables, plan semanal, lista de compras y modo cocinar paso a paso. Sin conexión, sin cuentas. Hecho con IA · Muse",
   "display": "standalone",
-  "background_color": "#0f0c0a",
-  "theme_color": "#0f0c0a",
-  "orientation": "portrait",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
-  ]
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "180x180",
+      "src": "icon-180.png",
+      "type": "image/png"
+    }
+  ],
+  "id": "./",
+  "lang": "es",
+  "name": "Mi Recetario",
+  "scope": "./",
+  "short_name": "Recetario",
+  "shortcuts": [
+    {
+      "name": "Nueva receta",
+      "short_name": "Nueva",
+      "description": "Crear una receta",
+      "url": "./?accion=nueva-receta",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Favoritas",
+      "short_name": "Favoritas",
+      "description": "Ver recetas favoritas",
+      "url": "./?vista=favoritos",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Lista de compras",
+      "short_name": "Compras",
+      "description": "Ver la lista de compras",
+      "url": "./?vista=compras",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Plan semanal",
+      "short_name": "Semana",
+      "description": "Ver el plan de la semana",
+      "url": "./?vista=semana",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "start_url": "./",
+  "theme_color": "#171008",
+  "dir": "ltr",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "prefer_related_applications": false
 }

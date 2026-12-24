@@ -1,0 +1,59 @@
+# Mi Recetario v7.0
+
+✦ **Hecho con IA · Muse** — esta app fue construida con ayuda de inteligencia artificial (Muse).
+
+Tu recetario personal en el navegador: guarda tus recetas, ajusta las porciones con fracciones exactas, planifica la semana, arma la lista de compras y cocina paso a paso con temporizadores y voz. Funciona **sin conexión**, **sin cuentas** y **sin servidores**: todo vive en tu dispositivo.
+
+> La primera instalación viene vacía (solo las categorías Desayunos, Comidas y Postres). Si ya tienes un respaldo JSON de una versión anterior, impórtalo desde **Ajustes → Importar respaldo** y recuperas todo.
+
+## Funciones
+
+- **Inicio tipo dashboard**: receta destacada, «Sorpréndeme», recientes, favoritas, rápidas y estadísticas.
+- **Recetas con foto o video**, categorías, etiquetas y dificultad. Búsqueda que ignora acentos («cafe» encuentra «café»), filtros con chips, orden y vista en cuadrícula o lista.
+- **Porciones ajustables** con ×½, ×2 y ×3 y escalado exacto de fracciones (3 1/3 yemas a la mitad son 1 2/3, no 1,67). Ingredientes tachables.
+- **Modo cocinar inmersivo**: mise en place tachable, pasos en tipografía grande, deslizar para avanzar, ingredientes del paso resaltados, temporizadores detectados en el texto («hornea 30 minutos» → botón de temporizador), varios temporizadores a la vez con pausa, sonido y vibración, lectura en voz alta, comandos de voz («siguiente», «anterior», «repetir») si tu navegador los soporta, pantalla que no se apaga y sesión guardada para continuar donde ibas.
+- **Lista de compras global**: ingredientes de varias recetas en una sola lista, tachables, con artículos a mano y opción de compartir lo que falta.
+- **Planificador semanal**: asigna recetas a cada día y genera la compra de toda la semana.
+- **Editor completo** con vista previa en vivo, pegado de recetas desde texto, foto por paso y cronómetros de la receta.
+- **Intentos**: registra cómo te quedó cada receta, con foto, calificación y notas; el promedio aparece en la tarjeta.
+- **Diario** de notas de cocina, **conversor** (°C ⇄ °F, tazas ⇄ gramos por ingrediente, cucharadas ⇄ ml, gramos ⇄ onzas) y **estadísticas**.
+- **Apariencia**: tema oscuro, claro o del sistema, y tamaño de texto ajustable.
+- **PWA instalable**: se añade a la pantalla de inicio, funciona offline y avisa cuando hay una versión nueva (solo actualiza si tú aceptas).
+
+## Privacidad: tus datos no salen de aquí
+
+- No hay cuentas, ni nube, ni anuncios, ni analíticas. Las recetas, fotos, intentos y notas se guardan en el navegador de tu dispositivo (IndexedDB) o, si lo activas en computadora, en una carpeta que tú elijas.
+- Este repositorio es público y **no contiene datos personales de nadie**: el código viene sin recetas. Tu respaldo se importa manualmente en tu dispositivo.
+- La única conexión externa es la descarga de las tipografías de Google Fonts la primera vez (después quedan en caché para uso offline).
+
+## Respaldo: importar y exportar
+
+En **Ajustes → Tus datos**:
+
+- **Exportar respaldo** descarga un archivo JSON (formato **5.4**, compatible con las versiones anteriores) con categorías, recetas (incluidas fotos, porciones y ajuste), intentos y diario. La v7.0 añade además un campo `extras` opcional con el plan semanal, la lista de compras y tus preferencias; las versiones anteriores lo ignoran sin romperse.
+- **Importar respaldo** valida el archivo antes de tocar nada: si algo está dañado, tus datos quedan como estaban. Si el respaldo no trae intentos o diario, los tuyos se conservan.
+- Actualizar desde la v5.4 o la v6.0 **no pierde datos**: la app reconoce el almacenamiento de las versiones anteriores (localStorage e IndexedDB) y lo migra solo.
+
+Consejo: exporta un respaldo de vez en cuando. Si cambias de teléfono, importa ese archivo y listo.
+
+## Cómo se usa
+
+1. Abre la página (GitHub Pages) en tu navegador. Para instalarla, usa «Instalar app» o «Añadir a pantalla de inicio».
+2. Crea tu primera receta con el botón **+**, pégala desde texto, o importa tu respaldo.
+3. Escribe los ingredientes **uno por línea, cantidad primero** (`183 g de mantequilla`, `3 1/3 yemas`): así el ajuste de porciones escala perfecto. Los encabezados terminados en «:» (como `Para la masa:`) no se escalan.
+4. Escribe **un paso por línea**. Si un paso dice «deja reposar 30 minutos», el modo cocinar te ofrecerá el temporizador.
+5. Toca **Cocinar** y sigue los pasos deslizando o con los botones grandes.
+
+## Desarrollo
+
+Sin frameworks ni paso de compilación: `index.html`, `styles.css` y `app.js` en JavaScript puro, `sw.js` como service worker y `manifest.json` para la PWA. Rutas relativas, así que funciona igual en la raíz que en una subcarpeta de GitHub Pages.
+
+```bash
+# Servir en local para probar
+python3 -m http.server 8000
+# y abrir http://localhost:8000
+```
+
+---
+
+✦ Hecho con IA · Muse · Mi Recetario v7.0
