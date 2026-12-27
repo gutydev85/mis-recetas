@@ -62,7 +62,7 @@ const App = loadApp();
 const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 
 test('versión de la app', () => {
-  assert.equal(App.version, '7.7.0');
+  assert.equal(App.version, '7.8.0');
   assert.equal(App.backupVersion, 5.4);
 });
 
@@ -418,4 +418,12 @@ test('personalización avanzada: inicio, vista inicial, foto, texto al cocinar y
   const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   for (const a of ['homeSections','set-start-view','set-photo-shape','set-cook-text','shadows'])
     assert.match(src, new RegExp(a));
+});
+
+test('errores e ideas desde Ajustes, sin envío automático', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(src, /Errores e ideas/);
+  assert.match(src, /feedback-email/);
+  assert.match(src, /mi-recetario-app@googlegroups\.com/);
+  assert.match(src, /issues\/new/);
 });

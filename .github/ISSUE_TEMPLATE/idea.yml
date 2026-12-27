@@ -1,0 +1,16 @@
+name: 💡 Idea de mejora
+description: Una función nueva o una mejora para Mi Recetario
+title: "[Idea] "
+labels: ["idea"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: ¿Qué te gustaría?
+      description: Cuéntalo con tus palabras; si resuelve un problema, cuéntalo también.
+    validations:
+      required: true
+  - type: textarea
+    id: ejemplo
+    attributes:
+      label: Ejemplo de cómo lo usarías

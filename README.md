@@ -7,12 +7,12 @@
 **Tu recetario personal en el navegador: cocina paso a paso, con voz, sin cuentas y sin perder tus recetas.**
 
 [![Abrir la app](https://img.shields.io/badge/Abrir_la_app-gutydev85.github.io-b04a58?style=for-the-badge)](https://gutydev85.github.io/mis-recetas/)
-[![Versión](https://img.shields.io/badge/versi%C3%B3n-7.7.0-8a5a2b?style=flat-square)](https://github.com/gutydev85/mis-recetas/releases)
+[![Versión](https://img.shields.io/badge/versi%C3%B3n-7.8.0-8a5a2b?style=flat-square)](https://github.com/gutydev85/mis-recetas/releases)
 [![PWA](https://img.shields.io/badge/PWA-instalable_y_offline-527a4a?style=flat-square)](https://gutydev85.github.io/mis-recetas/)
 [![Privacidad](https://img.shields.io/badge/privacidad-local_por_defecto-7e8a90?style=flat-square)](privacidad.html)
 [![Hecho con IA](https://img.shields.io/badge/hecho_con_IA-Muse-c94f6d?style=flat-square)](#cr%C3%A9ditos)
 
-[Usar la app](https://gutydev85.github.io/mis-recetas/) · [Privacidad](privacidad.html) · [Cambios](CHANGELOG.md) · [Contribuir](CONTRIBUTING.md)
+[Usar la app](https://gutydev85.github.io/mis-recetas/) · [Privacidad](privacidad.html) · [Cambios](CHANGELOG.md) · [Contribuir](CONTRIBUTING.md) · [Reportar un error o idea](https://github.com/gutydev85/mis-recetas/issues/new/choose)
 
 </div>
 
@@ -93,8 +93,12 @@ npm run check
 
 ---
 
-✦ Hecho con IA · Muse · Mi Recetario v7.7.0
+✦ Hecho con IA · Muse · Mi Recetario v7.8.0
 
 ## Créditos
 
 ✦ **Hecho con IA · Muse** — esta app fue construida con ayuda de inteligencia artificial (Muse), con la identidad visual de la foca chef de su icono.
+
+## Errores e ideas 🐞💡
+
+¿Algo falló o se te ocurrió una mejora? Desde **Ajustes → Errores e ideas** en la app puedes enviarlo por correo o abrirlo en GitHub, o directamente aquí: [nuevo reporte](https://github.com/gutydev85/mis-recetas/issues/new/choose). No incluyas contraseñas ni datos personales.

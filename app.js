@@ -1,4 +1,4 @@
-/* Mi Recetario v7.7.0 — nube con sesión recordada y guardado
+/* Mi Recetario v7.8.0 — nube con sesión recordada y guardado
    automático. Antes: papelera, compras por pasillo, plan que se
    repite y nube opcional en Google Drive. Antes: tarjetas corregidas, historial, borrador
    persistente y compras que se suman. Antes: rework completo (dashboard, plan semanal, compras
@@ -13,7 +13,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.7.0',
+  APP_VERSION: '7.8.0',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -2981,6 +2981,22 @@ function viewSettings() {
     Icons.trash + ' Borrar todos los datos</button></div></section>';
   h += trashSettingsHtml();
   h += cloudSettingsHtml();
+  h += '<section class="card pad" style="margin-bottom:18px"><h2 style="font-family:var(--font-display);margin:0 0 6px">Errores e ideas</h2>' +
+    '<p style="color:var(--text-2);line-height:1.55;margin:0 0 14px">¿Algo falló o se te ocurrió una mejora? Cuéntanoslo. ' +
+    'No se envía nada solo: tú eliges si va por correo o se abre en GitHub, y revisas el texto antes de enviarlo. ' +
+    'No incluyas contraseñas ni datos personales.</p>' +
+    '<div class="field"><label>Tipo</label><div class="seg" role="group" aria-label="Tipo de reporte">' +
+    '<button type="button" data-action="feedback-type" data-type="error" class="' + (State.feedbackType !== 'idea' ? 'active' : '') + '">🐞 Error</button>' +
+    '<button type="button" data-action="feedback-type" data-type="idea" class="' + (State.feedbackType === 'idea' ? 'active' : '') + '">💡 Idea</button>' +
+    '</div></div>' +
+    '<div class="field"><label for="feedbackTitle">Título corto</label>' +
+    '<input id="feedbackTitle" class="input" type="text" maxlength="120" placeholder="Ej. El temporizador no suena"></div>' +
+    '<div class="field"><label for="feedbackBody">Cuéntanos más</label>' +
+    '<textarea id="feedbackBody" class="input" rows="4" maxlength="2000" placeholder="Qué pasó, qué esperabas y en qué pantalla estabas…"></textarea></div>' +
+    '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
+    '<button type="button" class="btn btn-primary" data-action="feedback-email">Enviar por correo</button>' +
+    '<button type="button" class="btn btn-soft" data-action="feedback-github">Abrir en GitHub</button>' +
+    '<a class="btn btn-ghost" href="https://github.com/gutydev85/mis-recetas/issues" target="_blank" rel="noopener">Ver reportes</a></div></section>';
   h += '<section class="card pad"><h2 style="font-family:var(--font-display);margin:0 0 10px">Acerca de</h2>' +
     '<p style="color:var(--text-2);line-height:1.6;margin:0 0 8px"><strong>Mi Recetario v' + CONFIG.APP_VERSION + '</strong> — tu recetario personal, ' +
     'local por defecto, con nube opcional en tu Google Drive. Formato de respaldo 5.4, compatible con las versiones anteriores.</p>' +
@@ -4568,6 +4584,23 @@ async function handleActionClick(e) {
       State.extras.photoShape = el.dataset.shape; applyAppearance(); Storage.save(); render(); break;
     case 'set-cook-text':
       State.extras.cookText = el.dataset.size; applyAppearance(); Storage.save(); render(); break;
+    case 'feedback-type': State.feedbackType = el.dataset.type; render(); break;
+    case 'feedback-email': case 'feedback-github': {
+      const type = State.feedbackType === 'idea' ? 'Idea' : 'Error';
+      const title = (byId('feedbackTitle')?.value || '').trim() || (type === 'Idea' ? 'Idea de mejora' : 'Reporte de error');
+      const bodyText = (byId('feedbackBody')?.value || '').trim();
+      const body = bodyText + '\n\n---\nMi Recetario v' + CONFIG.APP_VERSION +
+        ' · ' + navigator.userAgent;
+      if (action === 'feedback-email') {
+        window.location.href = 'mailto:mi-recetario-app@googlegroups.com?subject=' +
+          encodeURIComponent('[' + type + '] ' + title) + '&body=' + encodeURIComponent(body);
+      } else {
+        window.open('https://github.com/gutydev85/mis-recetas/issues/new?title=' +
+          encodeURIComponent('[' + type + '] ' + title) + '&body=' + encodeURIComponent(body),
+          '_blank', 'noopener');
+      }
+      break;
+    }
     case 'clear-custom-color':
       State.extras.customColor = ''; applyAppearance(); Storage.save(); render(); break;
     case 'setting-toggle': {

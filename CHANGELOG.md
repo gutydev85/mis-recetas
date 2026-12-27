@@ -1,5 +1,8 @@
 # Cambios
 
+## v7.8.0
+- Errores e ideas desde Ajustes (correo o GitHub) y plantillas de reporte en el repositorio.
+
 ## v7.7.0
 - Personalización avanzada: secciones del inicio a elegir, vista inicial, forma de la foto, texto al cocinar y sombras.
 

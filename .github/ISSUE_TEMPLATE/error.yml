@@ -1,0 +1,31 @@
+name: 🐞 Reportar un error
+description: Algo no funciona como debería en Mi Recetario
+title: "[Error] "
+labels: ["error"]
+body:
+  - type: textarea
+    id: que-paso
+    attributes:
+      label: ¿Qué pasó?
+      description: Qué hiciste, qué esperabas y qué pasó en realidad.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para reproducirlo
+      placeholder: |
+        1. Abrí la app
+        2. Toqué…
+        3. Pasó…
+  - type: input
+    id: version
+    attributes:
+      label: Versión de la app
+      description: Está en Ajustes → Acerca de.
+      placeholder: "Ej. 7.7.0"
+  - type: input
+    id: dispositivo
+    attributes:
+      label: Dispositivo y navegador
+      placeholder: "Ej. Android, Chrome"
