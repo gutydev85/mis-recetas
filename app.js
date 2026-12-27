@@ -1,4 +1,4 @@
-/* Mi Recetario v7.2.2 — tarjetas corregidas, historial, borrador
+/* Mi Recetario v7.2.3 — tarjetas corregidas, historial, borrador
    persistente y compras que se suman. Antes: rework completo (dashboard, plan semanal, compras
    global, conversor, estadísticas y modo cocinar inmersivo).
    El formato de respaldo sigue siendo 5.4 y los datos guardados por las
@@ -10,7 +10,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.2.2',
+  APP_VERSION: '7.2.3',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -2562,7 +2562,7 @@ const Cook = {
   recognition: null, listening: false, startedAt: 0,
   voiceHeard: '', voiceStatus: '', voiceAction: '',
   voiceClearTimer: null, voiceRestartTimer: null, voiceRestarts: 0,
-  voiceFailures: 0, voiceLastError: '',
+  voiceFailures: 0, voiceLastError: '', voiceLocal: false,
   speaking: false, spokenText: '', lastVoiceAt: 0, lastVoiceText: '',
   get recipe() { return recipeById(this.recipeId); },
   steps() {
@@ -3054,6 +3054,40 @@ const Cook = {
     this.voiceLastError = '';
     this.setVoiceStatus('Pidiendo el micrófono…', '', '');
     this.render();
+    this.prepareVoice();
+  },
+  /* Primero intenta reconocimiento EN el dispositivo (Chrome 139+): no
+     depende del servicio en la nube de Google, que es el que devuelve
+     error «network» en este equipo. Si no hay paquete en español, cae
+     al reconocimiento remoto de siempre. */
+  async prepareVoice() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    this.voiceLocal = false;
+    if (SR && typeof SR.available === 'function') {
+      const langs = [];
+      if (/^es/i.test(navigator.language || '')) langs.push(navigator.language);
+      ['es-MX', 'es-419', 'es-ES', 'es'].forEach(l => { if (!langs.includes(l)) langs.push(l); });
+      for (const lang of langs) {
+        if (!this.listening || !this.active) return;
+        try {
+          const opts = { langs: [lang], processLocally: true };
+          let status = await SR.available(opts);
+          if (status === 'downloadable' || status === 'downloading') {
+            this.setVoiceStatus('Descargando el paquete de voz en español…', '', '');
+            const ok = await SR.install(opts);
+            status = ok ? 'available' : 'unavailable';
+          }
+          if (status === 'available') {
+            this.voiceLocal = true;
+            this.voiceLang = lang;
+            break;
+          }
+        } catch (e) { /* seguir con el siguiente idioma / remoto */ }
+      }
+    }
+    if (!this.listening || !this.active) return;
+    if (this.voiceLocal)
+      this.setVoiceStatus('Escuchando en tu dispositivo… di «ayuda»', '', '');
     this.startRecognition();
   },
   startRecognition() {
@@ -3061,7 +3095,9 @@ const Cook = {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return;
     const rec = new SR();
-    rec.lang = /^es/i.test(navigator.language || '') ? navigator.language : 'es-MX';
+    rec.lang = this.voiceLang ||
+      (/^es/i.test(navigator.language || '') ? navigator.language : 'es-MX');
+    if ('processLocally' in rec) rec.processLocally = !!this.voiceLocal;
     // Sesiones cortas que se relanzan: con continuous=true Chrome devuelve
     // error «network» en bucle en muchos equipos aunque haya internet.
     rec.continuous = false;
@@ -3138,6 +3174,12 @@ const Cook = {
             'Sin conexión con el servicio de voz de Chrome; reintentando (' +
             this.voiceFailures + '/4)…', '', '');
         }
+        return;
+      }
+      if (this.voiceLocal && ['service-not-allowed', 'language-not-supported'].includes(e.error)) {
+        this.voiceLocal = false;
+        this.voiceLang = '';
+        this.setVoiceStatus('La voz en el dispositivo no está lista; probando en línea…', '', '');
         return;
       }
       if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) {
