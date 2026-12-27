@@ -1,4 +1,4 @@
-/* Mi Recetario v7.8.1 — nube con sesión recordada y guardado
+/* Mi Recetario v7.8.2 — nube con sesión recordada y guardado
    automático. Antes: papelera, compras por pasillo, plan que se
    repite y nube opcional en Google Drive. Antes: tarjetas corregidas, historial, borrador
    persistente y compras que se suman. Antes: rework completo (dashboard, plan semanal, compras
@@ -13,7 +13,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.8.1',
+  APP_VERSION: '7.8.2',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -3005,6 +3005,7 @@ function viewSettings() {
     '<p style="margin:0;font-weight:750;color:var(--accent-2)">' + esc(AI_CREDIT) + '</p>' +
     '<p style="margin:10px 0 0"><a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></p>' +
     '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">' +
+    '<button type="button" class="btn btn-soft" data-action="check-update">Buscar actualización</button>' +
     '<button type="button" class="btn btn-soft" data-action="nav" data-view="tools">' + Icons.scale + ' Conversor y estadísticas</button>' +
     '<button type="button" class="btn btn-soft" data-action="nav" data-view="attempts">' + Icons.chart + ' Mis intentos</button>' +
     (State.deferredPrompt ? '<button type="button" class="btn btn-soft" data-action="install">Instalar app</button>' : '') +
@@ -4586,6 +4587,12 @@ async function handleActionClick(e) {
       State.extras.photoShape = el.dataset.shape; applyAppearance(); Storage.save(); render(); break;
     case 'set-cook-text':
       State.extras.cookText = el.dataset.size; applyAppearance(); Storage.save(); render(); break;
+    case 'check-update': {
+      Toast.show('Buscando actualización…', Icons.refresh || Icons.check);
+      const found = window.__mrCheckUpdate ? await window.__mrCheckUpdate().catch(() => false) : false;
+      if (!found) Toast.show('Ya tienes la última versión disponible (v' + CONFIG.APP_VERSION + ')', Icons.check);
+      break;
+    }
     case 'feedback-type': State.feedbackType = el.dataset.type; render(); break;
     case 'feedback-email': case 'feedback-github': case 'feedback-gmail': case 'feedback-copy': {
       const type = State.feedbackType === 'idea' ? 'Idea' : 'Error';
@@ -4911,6 +4918,19 @@ function setupPWA() {
         if (worker.state === 'installed' && navigator.serviceWorker.controller) showUpdate(worker);
       });
     });
+    // Buscar versión nueva al abrir, al volver a la pestaña y cada hora:
+    // sin esto, el navegador puede tardar en notar la actualización.
+    const checkUpdate = () => { reg.update().catch(() => {}); };
+    checkUpdate();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') checkUpdate();
+    });
+    setInterval(checkUpdate, 3600000);
+    window.__mrCheckUpdate = async () => {
+      await reg.update();
+      if (reg.waiting && navigator.serviceWorker.controller) { showUpdate(reg.waiting); return true; }
+      return false;
+    };
     let refreshing = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (refreshing) return;

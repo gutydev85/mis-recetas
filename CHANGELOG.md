@@ -1,5 +1,8 @@
 # Cambios
 
+## v7.8.2
+- La app busca versión nueva al abrir, al volver a la pestaña y con botón «Buscar actualización» en Ajustes.
+
 ## v7.8.1
 - Reportar errores e ideas también con Gmail en el navegador o copiando el texto.
 

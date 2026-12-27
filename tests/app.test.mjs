@@ -62,7 +62,7 @@ const App = loadApp();
 const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 
 test('versión de la app', () => {
-  assert.equal(App.version, '7.8.1');
+  assert.equal(App.version, '7.8.2');
   assert.equal(App.backupVersion, 5.4);
 });
 
@@ -433,4 +433,11 @@ test('reporte también por Gmail web y copiando el texto', () => {
   assert.match(src, /feedback-gmail/);
   assert.match(src, /mail\.google\.com/);
   assert.match(src, /feedback-copy/);
+});
+
+test('busca actualización al abrir y con botón en Acerca de', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(src, /reg\.update\(\)/);
+  assert.match(src, /check-update/);
+  assert.match(src, /Buscar actualización/);
 });
