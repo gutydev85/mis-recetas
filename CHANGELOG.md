@@ -1,5 +1,8 @@
 # Cambios
 
+## v7.8.1
+- Reportar errores e ideas también con Gmail en el navegador o copiando el texto.
+
 ## v7.8.0
 - Errores e ideas desde Ajustes (correo o GitHub) y plantillas de reporte en el repositorio.
 

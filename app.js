@@ -1,4 +1,4 @@
-/* Mi Recetario v7.8.0 — nube con sesión recordada y guardado
+/* Mi Recetario v7.8.1 — nube con sesión recordada y guardado
    automático. Antes: papelera, compras por pasillo, plan que se
    repite y nube opcional en Google Drive. Antes: tarjetas corregidas, historial, borrador
    persistente y compras que se suman. Antes: rework completo (dashboard, plan semanal, compras
@@ -13,7 +13,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.8.0',
+  APP_VERSION: '7.8.1',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -2994,7 +2994,9 @@ function viewSettings() {
     '<div class="field"><label for="feedbackBody">Cuéntanos más</label>' +
     '<textarea id="feedbackBody" class="input" rows="4" maxlength="2000" placeholder="Qué pasó, qué esperabas y en qué pantalla estabas…"></textarea></div>' +
     '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
-    '<button type="button" class="btn btn-primary" data-action="feedback-email">Enviar por correo</button>' +
+    '<button type="button" class="btn btn-primary" data-action="feedback-gmail">Enviar con Gmail</button>' +
+    '<button type="button" class="btn btn-soft" data-action="feedback-email">Enviar por correo</button>' +
+    '<button type="button" class="btn btn-soft" data-action="feedback-copy">Copiar reporte</button>' +
     '<button type="button" class="btn btn-soft" data-action="feedback-github">Abrir en GitHub</button>' +
     '<a class="btn btn-ghost" href="https://github.com/gutydev85/mis-recetas/issues" target="_blank" rel="noopener">Ver reportes</a></div></section>';
   h += '<section class="card pad"><h2 style="font-family:var(--font-display);margin:0 0 10px">Acerca de</h2>' +
@@ -4585,13 +4587,25 @@ async function handleActionClick(e) {
     case 'set-cook-text':
       State.extras.cookText = el.dataset.size; applyAppearance(); Storage.save(); render(); break;
     case 'feedback-type': State.feedbackType = el.dataset.type; render(); break;
-    case 'feedback-email': case 'feedback-github': {
+    case 'feedback-email': case 'feedback-github': case 'feedback-gmail': case 'feedback-copy': {
       const type = State.feedbackType === 'idea' ? 'Idea' : 'Error';
       const title = (byId('feedbackTitle')?.value || '').trim() || (type === 'Idea' ? 'Idea de mejora' : 'Reporte de error');
       const bodyText = (byId('feedbackBody')?.value || '').trim();
       const body = bodyText + '\n\n---\nMi Recetario v' + CONFIG.APP_VERSION +
         ' · ' + navigator.userAgent;
-      if (action === 'feedback-email') {
+      if (action === 'feedback-copy') {
+        const text = '[' + type + '] ' + title + '\n\n' + body;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(
+            () => Toast.show('Reporte copiado: pégalo en tu correo para mi-recetario-app@googlegroups.com', Icons.check),
+            () => Toast.show('No se pudo copiar', Icons.warn));
+        } else Toast.show('Tu navegador no permite copiar así', Icons.warn);
+      } else if (action === 'feedback-gmail') {
+        window.open('https://mail.google.com/mail/?view=cm&fs=1&to=' +
+          encodeURIComponent('mi-recetario-app@googlegroups.com') +
+          '&su=' + encodeURIComponent('[' + type + '] ' + title) +
+          '&body=' + encodeURIComponent(body), '_blank', 'noopener');
+      } else if (action === 'feedback-email') {
         window.location.href = 'mailto:mi-recetario-app@googlegroups.com?subject=' +
           encodeURIComponent('[' + type + '] ' + title) + '&body=' + encodeURIComponent(body);
       } else {
