@@ -62,7 +62,7 @@ const App = loadApp();
 const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 
 test('versión de la app', () => {
-  assert.equal(App.version, '7.2.0');
+  assert.equal(App.version, '7.2.1');
   assert.equal(App.backupVersion, 5.4);
 });
 
@@ -200,4 +200,16 @@ test('identidad visual de la foca chef', () => {
   assert.match(html, /<img class="brand-mark" src="icon-192\.png"/);
   assert.match(html, /<img class="splash-logo" src="icon-512\.png"/);
   assert.match(html, /Baloo\+2/);
+});
+
+test('todas las tarjetas de una lista son clicables, no solo la primera', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  // .map(recipeCardHtml) pasaría el índice como «preview» y dejaría
+  // sin enlace ni data-action a todas las tarjetas menos la primera.
+  assert.doesNotMatch(src, /\.map\(recipeCardHtml\)/);
+  const cards = [1, 2, 3].map(i => App.recipeCardHtml({ id: 'r' + i, nombre: 'Receta ' + i, porciones: 2 }));
+  cards.forEach((html, i) => {
+    assert.match(html, new RegExp('data-action="open-recipe" data-id="r' + (i + 1) + '"'));
+    assert.match(html, /class="card-link"/);
+  });
 });

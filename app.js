@@ -1,4 +1,4 @@
-/* Mi Recetario v7.2.0 — tarjetas corregidas, historial, borrador
+/* Mi Recetario v7.2.1 — tarjetas corregidas, historial, borrador
    persistente y compras que se suman. Antes: rework completo (dashboard, plan semanal, compras
    global, conversor, estadísticas y modo cocinar inmersivo).
    El formato de respaldo sigue siendo 5.4 y los datos guardados por las
@@ -10,7 +10,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.2.0',
+  APP_VERSION: '7.2.1',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -1470,13 +1470,13 @@ function viewHome() {
     if (!list.length) return '';
     return '<section class="section"><div class="section-head"><h2>' + esc(title) + '</h2>' +
       '<button type="button" class="link" data-action="nav" data-view="' + view + '">Ver todas</button></div>' +
-      '<div class="recipe-grid">' + list.slice(0, 4).map(recipeCardHtml).join('') + '</div></section>';
+      '<div class="recipe-grid">' + list.slice(0, 4).map(r => recipeCardHtml(r)).join('') + '</div></section>';
   };
   if (State.search) {
     const found = filteredRecipes();
     h += '<section class="section"><div class="section-head"><h2>Resultados</h2></div>' +
       (found.length
-        ? '<div class="recipe-grid">' + found.map(recipeCardHtml).join('') + '</div>'
+        ? '<div class="recipe-grid">' + found.map(r => recipeCardHtml(r)).join('') + '</div>'
         : emptyState(Icons.search, 'Sin resultados', 'Nada coincide con «' + State.search + '». Prueba con otra palabra.')) +
       '</section>';
   } else {
@@ -1549,7 +1549,7 @@ function viewRecipes() {
       '<button type="button" class="btn btn-soft" data-action="clear-filters">Limpiar filtros</button>');
   } else {
     h += '<div class="recipe-grid' + (State.extras.viewMode === 'list' ? ' list' : '') + '">' +
-      list.map(recipeCardHtml).join('') + '</div>';
+      list.map(r => recipeCardHtml(r)).join('') + '</div>';
   }
   h += '<button type="button" class="fab" data-action="new-recipe" aria-label="Nueva receta">+</button></div>';
   setTimeout(() => {
