@@ -1,4 +1,4 @@
-# Mi Recetario v7.0.1
+# Mi Recetario v7.1.0
 
 ✦ **Hecho con IA · Muse** — esta app fue construida con ayuda de inteligencia artificial (Muse).
 
@@ -11,20 +11,21 @@ Tu recetario personal en el navegador: guarda tus recetas, ajusta las porciones 
 - **Inicio tipo dashboard**: receta destacada, «Sorpréndeme», recientes, favoritas, rápidas y estadísticas.
 - **Recetas con foto o video**, categorías, etiquetas y dificultad. Búsqueda que ignora acentos («cafe» encuentra «café»), filtros con chips, orden y vista en cuadrícula o lista.
 - **Porciones ajustables** con ×½, ×2 y ×3 y escalado exacto de fracciones (3 1/3 yemas a la mitad son 1 2/3, no 1,67). Ingredientes tachables.
-- **Modo cocinar inmersivo**: mise en place tachable, pasos en tipografía grande, deslizar para avanzar, ingredientes del paso resaltados, temporizadores detectados en el texto («hornea 30 minutos» → botón de temporizador), varios temporizadores a la vez con pausa, sonido y vibración, lectura en voz alta, comandos de voz («siguiente», «anterior», «repetir») si tu navegador los soporta, pantalla que no se apaga y sesión guardada para continuar donde ibas.
-- **Lista de compras global**: ingredientes de varias recetas en una sola lista, tachables, con artículos a mano y opción de compartir lo que falta.
+- **Modo cocinar inmersivo**: mise en place tachable, pasos en tipografía grande, deslizar para avanzar, ingredientes del paso resaltados, temporizadores detectados en el texto («hornea 30 minutos» o «reposa 1 hora y 30 minutos» → botón de temporizador), varios temporizadores a la vez con pausa, sonido y vibración, lectura en voz alta, comandos de voz («siguiente», «anterior», «repetir») si tu navegador los soporta, pantalla que no se apaga y sesión guardada para continuar donde ibas.
+- **Lista de compras que se suma**: ingredientes de varias recetas en una sola lista; las cantidades compatibles se suman solas (200 g + 300 g de harina = 500 g; 1 kg + 500 g = 1 1/2 kg), tachables, con artículos a mano y opción de compartir lo que falta. Regenerar la compra del plan reemplaza lo pendiente, nunca lo duplica.
 - **Planificador semanal**: asigna recetas a cada día y genera la compra de toda la semana.
-- **Editor completo** con vista previa en vivo, pegado de recetas desde texto, foto por paso y cronómetros de la receta.
+- **Editor completo** con vista previa en vivo, pegado de recetas desde texto, foto por paso y cronómetros de la receta. El borrador se guarda solo en tu dispositivo: si cierras o recargas a mitad de escribir, al volver sigues donde ibas.
 - **Intentos**: registra cómo te quedó cada receta, con foto, calificación y notas; el promedio aparece en la tarjeta.
 - **Diario** de notas de cocina, **conversor** (°C ⇄ °F, tazas ⇄ gramos por ingrediente, cucharadas ⇄ ml, gramos ⇄ onzas) y **estadísticas**.
 - **Apariencia**: tema oscuro, claro o del sistema, tamaño de texto ajustable y tu nombre para el saludo del inicio («Buenas tardes, Nombre, ¿qué cocinamos hoy?»).
 - **PWA instalable**: se añade a la pantalla de inicio, funciona offline y avisa cuando hay una versión nueva (solo actualiza si tú aceptas).
+- **Navegación de verdad**: el botón atrás del celular vuelve a la vista anterior, recargar conserva dónde estabas y cada receta tiene su enlace (`#/receta/…`). Las tarjetas se ven compactas en celular (dos por fila) y en computadora, y toda la tarjeta es tocable.
 
 ## Privacidad: tus datos no salen de aquí
 
 - No hay cuentas, ni nube, ni anuncios, ni analíticas. Las recetas, fotos, intentos y notas se guardan en el navegador de tu dispositivo (IndexedDB) o, si lo activas en computadora, en una carpeta que tú elijas.
 - Este repositorio es público y **no contiene datos personales de nadie**: el código viene sin recetas. Tu respaldo se importa manualmente en tu dispositivo.
-- La única conexión externa es la descarga de las tipografías de Google Fonts la primera vez (después quedan en caché para uso offline).
+- La única conexión externa es la descarga de las tipografías de Google Fonts la primera vez (después quedan en caché para uso offline). Si un respaldo trae fotos enlazadas por HTTPS, esas imágenes se cargan de su servidor sin enviar tu dirección de la app (referrer desactivado).
 
 ## Respaldo: importar y exportar
 
@@ -52,8 +53,11 @@ Sin frameworks ni paso de compilación: `index.html`, `styles.css` y `app.js` en
 # Servir en local para probar
 python3 -m http.server 8000
 # y abrir http://localhost:8000
+
+# Pruebas de la lógica crítica (escalado, temporizadores, compras, rutas)
+npm run check
 ```
 
 ---
 
-✦ Hecho con IA · Muse · Mi Recetario v7.0.1
+✦ Hecho con IA · Muse · Mi Recetario v7.1.0

@@ -1,4 +1,5 @@
-/* Mi Recetario v7.0.1 — rework completo (dashboard, plan semanal, compras
+/* Mi Recetario v7.1.0 — tarjetas corregidas, historial, borrador
+   persistente y compras que se suman. Antes: rework completo (dashboard, plan semanal, compras
    global, conversor, estadísticas y modo cocinar inmersivo).
    El formato de respaldo sigue siendo 5.4 y los datos guardados por las
    versiones anteriores (localStorage mr_* / IndexedDB mi-recetario-db /
@@ -9,7 +10,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.0.1',
+  APP_VERSION: '7.1.0',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -17,7 +18,8 @@ const CONFIG = {
     lastExport: 'mr_last_export', installDismissed: 'mr_install_dismissed',
     autoRead: 'mr_cook_autoread', notifications: 'mr_notifications',
     portions: 'mr_portions', extras: 'mr_extras', theme: 'mr_theme',
-    fontScale: 'mr_font_scale', activeTimers: 'mr_active_timers'
+    fontScale: 'mr_font_scale', activeTimers: 'mr_active_timers',
+    editorDraft: 'mr_editor_draft'
   },
   MAX_PHOTO_MB: 8, MAX_VIDEO_MB: 20,
   PHOTO_MAX_WIDTH: 1024, PHOTO_MAX_HEIGHT: 1024, PHOTO_QUALITY: 0.72
@@ -110,7 +112,7 @@ function safeMediaSrc(src) {
   if (typeof src !== 'string' || !src) return '';
   if (/^data:(image|video)\/[a-z0-9.+-]+;base64,[a-z0-9+/=\s]+$/i.test(src)) return src;
   if (/^fs:[^"'<>]+$/.test(src)) return src;
-  if (/^https?:\/\/[^\s"'<>]+$/i.test(src)) return src;
+  if (/^https:\/\/[^\s"'<>]+$/i.test(src)) return src;
   return '';
 }
 
@@ -167,26 +169,31 @@ function scaleIngredientsText(text, factor) {
    "1 hora y media", "45 segundos", "2 h", "20 min". Devuelve segundos. */
 function detectStepTimers(text) {
   const out = [];
-  const s = ' ' + normalizeText(text) + ' ';
-  const push = (label, secs) => {
+  let s = ' ' + normalizeText(text) + ' ';
+  const push = secs => {
+    secs = Math.round(secs);
     if (secs > 0 && secs <= 12 * 3600 && !out.some(t => t.seconds === secs))
-      out.push({ label, seconds: Math.round(secs) });
+      out.push({ label: formatTime(secs), seconds: secs });
   };
+  const num = v => parseFloat(String(v).replace(',', '.'));
+  const blank = match => { s = s.replace(match, ' '.repeat(match.length)); };
   let m;
+  // Compuestos primero: «1 hora y 30 minutos» es un solo temporizador.
+  const compound = /(\d+(?:[.,]\d+)?)\s*(?:horas?|hrs?|h)\b\s*(?:y\s+)?(\d+(?:[.,]\d+)?)\s*(?:minutos?|mins?)\b/g;
+  while ((m = compound.exec(s))) { push(num(m[1]) * 3600 + num(m[2]) * 60); blank(m[0]); }
+  if (/\b(?:una\s+)?hora y media\b/.test(s)) { push(5400); s = s.replace(/\b(?:una\s+)?hora y media\b/g, ' '); }
+  if (/\bmedia hora\b/.test(s)) { push(1800); s = s.replace(/\bmedia hora\b/g, ' '); }
   const range = /(\d+(?:[.,]\d+)?)\s*(?:a|-|–)\s*(\d+(?:[.,]\d+)?)\s*(horas?|hrs?|h|minutos?|mins?|segundos?|segs?)\b/g;
   while ((m = range.exec(s))) {
     const unit = m[3].startsWith('h') ? 3600 : m[3].startsWith('s') ? 1 : 60;
-    const hi = parseFloat(m[2].replace(',', '.')) * unit;
-    push(formatTime(hi), hi);
+    push(num(m[2]) * unit); blank(m[0]);
   }
   const single = /(\d+(?:[.,]\d+)?)\s*(horas?|hrs?|h|minutos?|mins?|segundos?|segs?)\b/g;
   while ((m = single.exec(s))) {
     const unit = m[2].startsWith('h') ? 3600 : m[2].startsWith('s') ? 1 : 60;
-    push(formatTime(parseFloat(m[1].replace(',', '.')) * unit),
-         parseFloat(m[1].replace(',', '.')) * unit);
+    push(num(m[1]) * unit);
   }
-  if (/hora y media/.test(s)) push('1:30:00', 5400);
-  if (/media hora/.test(s)) push('30:00', 1800);
+  if (/\buna hora\b/.test(s)) push(3600);
   return out.slice(0, 3);
 }
 
@@ -666,7 +673,8 @@ const Storage = {
       .map(i => ({
         id: typeof i.id === 'string' && i.id ? i.id : generateId('s'),
         texto: i.texto.slice(0, 300), checked: !!i.checked,
-        origen: typeof i.origen === 'string' ? i.origen.slice(0, 120) : ''
+        origen: typeof i.origen === 'string' ? i.origen.slice(0, 120) : '',
+        fuente: ['plan', 'receta', 'manual'].includes(i.fuente) ? i.fuente : ''
       }));
     if (!Array.isArray(ex.recent)) ex.recent = [];
     ex.recent = ex.recent.filter(id => recipeIds.has(id)).slice(0, 12);
@@ -937,11 +945,17 @@ async function mediaFileToData(file) {
   }
   return { data: await compressImageFile(file), mediaType: 'image' };
 }
-/* Resuelve medios fs: de la carpeta tras renderizar. */
+/* Resuelve medios fs: de la carpeta tras renderizar. Las object URL se
+   cachean por nombre para no crear una nueva (y filtrarla) en cada render. */
+const fsMediaCache = new Map();
 function hydrateMedia(root) {
   $$('img[data-fs],video[data-fs]', root || document).forEach(async el => {
-    const url = await FileStorage.readMedia(el.dataset.fs);
-    if (url) el.src = url;
+    const name = el.dataset.fs;
+    if (!fsMediaCache.has(name))
+      fsMediaCache.set(name, FileStorage.readMedia(name));
+    const url = await fsMediaCache.get(name);
+    if (url && el.isConnected) el.src = url;
+    else if (!url) fsMediaCache.delete(name);
   });
 }
 function mediaHtml(recipe, cls, controls) {
@@ -957,15 +971,15 @@ function mediaHtml(recipe, cls, controls) {
       : '<img data-fs="' + name + '" alt="" loading="lazy" decoding="async">';
   }
   return isVideo
-    ? '<video src="' + esc(src) + '"' + videoAttrs + '></video>'
-    : '<img src="' + esc(src) + '" alt="" loading="lazy" decoding="async" class="' + (cls || '') + '">';
+    ? '<video src="' + esc(src) + '" referrerpolicy="no-referrer"' + videoAttrs + '></video>'
+    : '<img src="' + esc(src) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="' + (cls || '') + '">';
 }
 function photoHtml(src, alt, cls) {
   const safe = safeMediaSrc(src);
   if (!safe) return '';
   if (safe.startsWith('fs:'))
     return '<img data-fs="' + esc(safe.slice(3)) + '" alt="' + esc(alt || '') + '" loading="lazy">';
-  return '<img src="' + esc(safe) + '" alt="' + esc(alt || '') + '" loading="lazy"' +
+  return '<img src="' + esc(safe) + '" alt="' + esc(alt || '') + '" loading="lazy" referrerpolicy="no-referrer"' +
     (cls ? ' class="' + esc(cls) + '"' : '') + '>';
 }
 
@@ -998,7 +1012,7 @@ const Toast = {
 };
 const Modal = {
   _resolve: null, _lastFocus: null,
-  confirm(title, text, confirmLabel) {
+  confirm(title, text, confirmLabel, cancelLabel) {
     if (this._resolve) return Promise.resolve(false);
     return new Promise(resolve => {
       this._resolve = resolve;
@@ -1007,7 +1021,8 @@ const Modal = {
       byId('modalText').textContent = text;
       const btn = byId('modalConfirmBtn');
       btn.textContent = confirmLabel || 'Confirmar';
-      btn.className = 'btn ' + (/borrar|eliminar/i.test(confirmLabel || '') ? 'btn-danger' : 'btn-primary');
+      btn.className = 'btn ' + (/borrar|eliminar|descartar/i.test(confirmLabel || '') ? 'btn-danger' : 'btn-primary');
+      byId('modalCancelBtn').textContent = cancelLabel || 'Cancelar';
       byId('modalOverlay').hidden = false;
       byId('modalCancelBtn').focus();
     });
@@ -1110,7 +1125,7 @@ const Timers = {
     const running = this.list.filter(t => !t.pausedRemaining);
     document.title = running.length
       ? '(' + formatTime(Math.min(...running.map(t => this.remaining(t)))) + ') Mi Recetario'
-      : 'Mi Recetario';
+      : baseTitle();
   },
   pillHtml(t) {
     const paused = t.pausedRemaining > 0;
@@ -1192,16 +1207,25 @@ function badgesHtml(recipe) {
   return h;
 }
 function recipeCardHtml(recipe, preview) {
+  /* Tarjeta como artículo con enlace estirado: toda la superficie abre la
+     receta y el corazón es un botón hermano (nunca anidado), así ningún
+     elemento interno se roba el clic. */
   const fav = preview
     ? '<span class="fav-dot' + (recipe.favorito ? ' on' : '') + '" aria-hidden="true">' + Icons.heart + '</span>'
-    : '<span class="fav-dot' + (recipe.favorito ? ' on' : '') + '" data-action="toggle-fav" data-id="' + esc(recipe.id) +
-      '" role="button" tabindex="0" aria-label="' + (recipe.favorito ? 'Quitar de favoritos' : 'Marcar favorita') + '">' + Icons.heart + '</span>';
-  const inner = '<span class="thumb">' + mediaHtml(recipe) + fav + '</span>' +
-    '<span class="body"><h3>' + esc(recipe.nombre) + '</h3>' +
-    '<span class="badges">' + badgesHtml(recipe) + '</span></span>';
-  return preview
-    ? '<div class="recipe-card" aria-hidden="true">' + inner + '</div>'
-    : '<button type="button" class="recipe-card" data-action="open-recipe" data-id="' + esc(recipe.id) + '">' + inner + '</button>';
+    : '<button type="button" class="fav-dot' + (recipe.favorito ? ' on' : '') +
+      '" data-action="toggle-fav" data-id="' + esc(recipe.id) + '" aria-pressed="' + !!recipe.favorito +
+      '" aria-label="' + (recipe.favorito ? 'Quitar de favoritos: ' : 'Marcar favorita: ') +
+      esc(recipe.nombre) + '">' + Icons.heart + '</button>';
+  const title = preview
+    ? '<span class="card-title">' + esc(recipe.nombre) + '</span>'
+    : '<a class="card-link" href="#/receta/' + encodeURIComponent(recipe.id) +
+      '" data-action="open-recipe" data-id="' + esc(recipe.id) + '">' +
+      esc(recipe.nombre) + '</a>';
+  return '<article class="recipe-card' + (preview ? ' preview' : '') + '"' +
+    (preview ? ' aria-hidden="true"' : '') + '>' +
+    '<div class="thumb">' + mediaHtml(recipe) + '</div>' +
+    '<div class="body"><h3>' + title + '</h3>' +
+    '<div class="badges">' + badgesHtml(recipe) + '</div></div>' + fav + '</article>';
 }
 function touchRecent(id) {
   State.extras.recent = [id, ...State.extras.recent.filter(x => x !== id)].slice(0, 12);
@@ -1261,11 +1285,83 @@ function navHtml() {
     (view === 'shopping' && pending ? '<span class="nav-badge">' + pending + '</span>' : '') +
     '</button>').join('');
 }
-function goView(view) {
+/* Rutas con hash (#/recetas, #/receta/<id>…): el botón atrás del celular
+   vuelve a la vista anterior, recargar conserva el lugar y una receta se
+   puede enlazar. Sin servidor, el hash es la ruta que GitHub Pages respeta. */
+const ROUTE_NAMES = {
+  home: 'inicio', recipes: 'recetas', shopping: 'compras', planner: 'semana',
+  journal: 'diario', settings: 'ajustes', tools: 'herramientas', attempts: 'intentos'
+};
+const VIEW_TITLES = {
+  home: 'Inicio', recipes: 'Recetas', shopping: 'Lista de compras',
+  planner: 'Plan semanal', journal: 'Diario', settings: 'Ajustes',
+  tools: 'Herramientas', attempts: 'Mis intentos', editor: 'Editar receta',
+  noteEditor: 'Nota'
+};
+function routeHash(view) {
+  view = view || State.view;
+  if (view === 'detail' && State.currentRecipeId)
+    return '#/receta/' + encodeURIComponent(State.currentRecipeId);
+  if (view === 'editor')
+    return editorDraft && editorDraft.id
+      ? '#/editor/' + encodeURIComponent(editorDraft.id) : '#/nueva-receta';
+  if (view === 'noteEditor')
+    return State.editingNoteId
+      ? '#/diario/' + encodeURIComponent(State.editingNoteId) : '#/diario/nueva';
+  return '#/' + (ROUTE_NAMES[view] || 'inicio');
+}
+function parseRoute(hash) {
+  const parts = String(hash || '').replace(/^#\/?/, '').split('/').filter(Boolean)
+    .map(p => { try { return decodeURIComponent(p); } catch (e) { return p; } });
+  if (!parts.length) return { view: 'home' };
+  const byName = Object.fromEntries(Object.entries(ROUTE_NAMES).map(([v, n]) => [n, v]));
+  if (parts[0] === 'receta' && parts[1]) return { view: 'detail', recipeId: parts[1] };
+  if (parts[0] === 'nueva-receta') return { view: 'editor', editorId: '' };
+  if (parts[0] === 'editor') return { view: 'editor', editorId: parts[1] || '' };
+  if (parts[0] === 'diario' && parts[1])
+    return { view: 'noteEditor', noteId: parts[1] === 'nueva' ? null : parts[1] };
+  if (byName[parts[0]]) return { view: byName[parts[0]] };
+  return { view: 'home' };
+}
+function baseTitle() {
+  if (State.view === 'detail' && State.recipe) return State.recipe.nombre + ' · Mi Recetario';
+  const t = VIEW_TITLES[State.view];
+  return t && State.view !== 'home' ? t + ' · Mi Recetario' : 'Mi Recetario';
+}
+function syncRoute(replace) {
+  const hash = routeHash();
+  if (window.location.hash === hash) return;
+  try {
+    if (replace) window.history.replaceState(null, '', hash);
+    else window.history.pushState(null, '', hash);
+  } catch (e) { window.location.hash = hash; }
+}
+function applyRoute(route) {
+  if (!route) route = parseRoute(window.location.hash);
+  if (route.view === 'detail') {
+    if (!recipeById(route.recipeId)) { goView('recipes', { replace: true }); return; }
+    State.currentRecipeId = route.recipeId;
+  } else if (route.view === 'editor') {
+    const draftId = editorDraft ? editorDraft.id || '' : null;
+    if (draftId !== (route.editorId || '')) {
+      const recipe = route.editorId ? recipeById(route.editorId) : null;
+      if (route.editorId && !recipe) { goView('recipes', { replace: true }); return; }
+      setEditorDraft(newDraft(recipe), { keepStored: !!recipe });
+    }
+  } else if (route.view === 'noteEditor') {
+    State.editingNoteId = route.noteId;
+  }
+  goView(route.view, { fromRoute: true });
+}
+function goView(view, opts) {
+  opts = opts || {};
   State.view = view;
   render();
-  byId('viewRoot').focus({ preventScroll: true });
-  window.scrollTo({ top: 0 });
+  if (!opts.fromRoute) syncRoute(!!opts.replace);
+  if (!opts.keepScroll) {
+    byId('viewRoot').focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  }
 }
 function render() {
   byId('sideNav').innerHTML = navHtml();
@@ -1278,6 +1374,7 @@ function render() {
     tools: viewTools, settings: viewSettings
   };
   root.innerHTML = (views[State.view] || viewHome)();
+  if (!Timers.list.some(t => !t.pausedRemaining)) document.title = baseTitle();
   hydrateMedia(root);
   afterRender();
 }
@@ -1334,7 +1431,7 @@ function viewHome() {
       '<div class="hero-media">' + mediaHtml(featured) + '</div></section>';
   } else {
     h += '<section class="hero"><div class="hero-text">' +
-      '<span class="eyebrow">Mi Recetario v7.0.1</span>' +
+      '<span class="eyebrow">Mi Recetario v' + CONFIG.APP_VERSION + '</span>' +
       '<h2>Tu cocina, tu ritmo</h2>' +
       '<p>' + esc(greet) + ' Guarda tus recetas, ajusta porciones, planifica la semana y cocina paso a paso. ' +
       'Todo funciona sin conexión y tus datos no salen de este dispositivo.</p>' +
@@ -1350,6 +1447,13 @@ function viewHome() {
       '<div class="d">Paso ' + ((session.step || 0) + 1) + ' · toca para continuar donde ibas</div></div>' +
       '<button type="button" class="btn btn-primary" data-action="cook-resume">' + Icons.play + ' Continuar cocinando</button>' +
       '<button type="button" class="btn btn-ghost" data-action="cook-discard">Descartar</button></div>';
+  }
+  if (editorDraft && draftHasContent(editorDraft) && editorIsDirty()) {
+    h += '<div class="continue-banner"><div class="grow">' +
+      '<div class="t">Receta sin terminar: ' + esc(editorDraft.nombre || 'sin nombre todavía') + '</div>' +
+      '<div class="d">Tu borrador se guardó solo en este dispositivo.</div></div>' +
+      '<button type="button" class="btn btn-primary" data-action="draft-resume">' + Icons.edit + ' Seguir editando</button>' +
+      '<button type="button" class="btn btn-ghost" data-action="draft-discard">Descartar</button></div>';
   }
   h += '<div class="stats-row">' +
     statHtml(recipes.length, 'Recetas') + statHtml(favs.length, 'Favoritas') +
@@ -1389,7 +1493,7 @@ function viewHome() {
     toolCard('attempts', Icons.chart, 'Mis intentos', 'Lo que ya cocinaste, con foto y nota') +
     '</div></section>';
   h += '<p style="text-align:center;color:var(--text-3);margin:38px 0 6px;font-weight:650">' +
-    esc(AI_CREDIT) + ' · Mi Recetario v7.0.1</p>';
+    esc(AI_CREDIT) + ' · Mi Recetario v' + CONFIG.APP_VERSION + '</p>';
   h += '</div>';
   setTimeout(bindSearch, 0);
   return h;
@@ -1625,6 +1729,7 @@ function bindAttemptForm(recipeId, onDone) {
 
 /* ================= Vista: editor de receta ================= */
 let editorDraft = null;
+let editorOriginal = '';
 function newDraft(recipe) {
   if (recipe) return clone(recipe);
   return {
@@ -1633,6 +1738,62 @@ function newDraft(recipe) {
     fotoPath: '', notaFinal: '', timers: [], stepDone: [], stepPhotos: [],
     porciones: 4, ajustePorciones: true, etiquetas: []
   };
+}
+/* Borrador persistente: lo que escribes se guarda solo en este dispositivo
+   y sobrevive a recargas y cierres. Al guardar o descartar se limpia. */
+function draftSnapshot(d) {
+  const copy = clone(d || null);
+  if (copy && Array.isArray(copy.timers))
+    copy.timers = copy.timers.map(t => ({
+      id: t.id, name: t.name, durationSeconds: t.durationSeconds,
+      remainingSeconds: t.durationSeconds, running: false, endAt: 0
+    }));
+  return JSON.stringify(copy);
+}
+function draftHasContent(d) {
+  return !!d && !!((d.nombre || '').trim() || (d.ingredientes || '').trim() ||
+    (d.pasos || '').trim() || (d.notaFinal || '').trim() || d.fotoPath ||
+    (d.etiquetas || []).length || (d.timers || []).length);
+}
+function editorIsDirty() {
+  return !!editorDraft && draftSnapshot(editorDraft) !== editorOriginal;
+}
+function persistEditorDraft() {
+  if (!editorDraft || (!editorIsDirty() && !draftHasContent(editorDraft))) {
+    lsDel(CONFIG.STORAGE_KEYS.editorDraft);
+    return;
+  }
+  const pack = draft => JSON.stringify({
+    draft, original: editorOriginal, savedAt: new Date().toISOString()
+  });
+  lsSet(CONFIG.STORAGE_KEYS.editorDraft, pack(editorDraft));
+  if (!lsGet(CONFIG.STORAGE_KEYS.editorDraft)) {
+    // Sin espacio (p. ej. un video grande): guardar el texto sin los medios.
+    const light = clone(editorDraft);
+    if ((light.fotoPath || '').length > 200000) { light.fotoPath = ''; delete light.mediaType; }
+    light.stepPhotos = (light.stepPhotos || []).map(p => (p || '').length > 200000 ? '' : p);
+    lsSet(CONFIG.STORAGE_KEYS.editorDraft, pack(light));
+  }
+}
+function setEditorDraft(draft) {
+  editorDraft = draft;
+  editorOriginal = draftSnapshot(draft);
+  persistEditorDraft();
+}
+function clearEditorDraft() {
+  editorDraft = null;
+  editorOriginal = '';
+  lsDel(CONFIG.STORAGE_KEYS.editorDraft);
+}
+function restoreEditorDraft() {
+  try {
+    const raw = JSON.parse(lsGet(CONFIG.STORAGE_KEYS.editorDraft) || 'null');
+    if (!raw || !isPlainObject(raw.draft) || !draftHasContent(raw.draft)) return false;
+    editorDraft = Object.assign(newDraft(null), raw.draft);
+    if (editorDraft.id && !recipeById(editorDraft.id)) editorDraft.id = '';
+    editorOriginal = typeof raw.original === 'string' ? raw.original : '';
+    return true;
+  } catch (e) { return false; }
 }
 function viewEditor() {
   const d = editorDraft || newDraft(null);
@@ -1751,6 +1912,7 @@ function bindEditor() {
   if (!form) return;
   const refreshPreview = debounce(() => {
     readEditorDraft();
+    persistEditorDraft();
     const prev = byId('editorPreview');
     if (prev) prev.innerHTML = recipeCardHtml(Object.assign({}, editorDraft, { id: editorDraft.id || 'preview' }), true);
     const box = byId('stepPhotosBox');
@@ -1773,6 +1935,7 @@ function bindEditor() {
       editorDraft.fotoPath = media.data;
       editorDraft.mediaType = media.mediaType;
       readEditorDraft();
+      persistEditorDraft();
       render();
       Toast.show('Foto lista', Icons.camera);
     } catch (err) { Toast.show(err.message || 'No se pudo usar ese archivo', Icons.warn); }
@@ -1796,9 +1959,9 @@ function bindEditor() {
     Storage.normalizeAll();
     await Storage.save();
     State.currentRecipeId = d.id;
-    editorDraft = null;
+    clearEditorDraft();
     touchRecent(d.id);
-    goView('detail');
+    goView('detail', { replace: true });
     Toast.show('Receta guardada', Icons.check);
     AudioEngine.success();
   });
@@ -1814,6 +1977,7 @@ function bindStepPhotoInputs() {
         while (editorDraft.stepPhotos.length <= i) editorDraft.stepPhotos.push('');
         editorDraft.stepPhotos[i] = media.data;
         readEditorDraft();
+        persistEditorDraft();
         render();
       } catch (err) { Toast.show(err.message || 'No se pudo usar la foto', Icons.warn); }
     };
@@ -1878,7 +2042,7 @@ function viewShopping() {
       e.preventDefault();
       const text = byId('shopAddInput').value.trim();
       if (!text) return;
-      State.extras.shopping.push({ id: generateId('s'), texto: text, checked: false, origen: 'Manual' });
+      mergeShoppingLine(text, 'Manual', 'manual');
       Storage.save(); render();
     });
     $$('[data-shop-check]').forEach(cb => cb.addEventListener('change', () => {
@@ -1890,14 +2054,82 @@ function viewShopping() {
   }, 0);
   return h;
 }
-function addIngredientsToShopping(recipe, portions, origin) {
+/* Compras que se suman: «200 g de harina» + «300 g de harina» = 500 g,
+   y 1 kg + 500 g = 1,5 kg. Solo se fusiona cuando cantidad, unidad e
+   ingrediente coinciden de forma clara; lo demás queda como línea propia. */
+const SHOPPING_UNITS = {
+  g: ['g', 1], gr: ['g', 1], gramo: ['g', 1], gramos: ['g', 1],
+  kg: ['g', 1000], kilo: ['g', 1000], kilos: ['g', 1000],
+  ml: ['ml', 1], mililitro: ['ml', 1], mililitros: ['ml', 1],
+  l: ['ml', 1000], litro: ['ml', 1000], litros: ['ml', 1000],
+  cucharada: ['cucharadas', 1], cucharadas: ['cucharadas', 1],
+  cucharadita: ['cucharaditas', 1], cucharaditas: ['cucharaditas', 1],
+  taza: ['tazas', 1], tazas: ['tazas', 1],
+  pieza: ['piezas', 1], piezas: ['piezas', 1],
+  diente: ['dientes', 1], dientes: ['dientes', 1],
+  lata: ['latas', 1], latas: ['latas', 1],
+  paquete: ['paquetes', 1], paquetes: ['paquetes', 1],
+  sobre: ['sobres', 1], sobres: ['sobres', 1]
+};
+function parseShoppingLine(text) {
+  const raw = String(text || '').trim();
+  const QTY = '(?:\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d+\\s*[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]|[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]|\\d+(?:[.,]\\d+)?)';
+  const m = raw.match(new RegExp('^(' + QTY + ')\\s*([a-záéíóúñ]+)?\\b\\s*(.*)$', 'i'));
+  if (!m) return { qty: null, unit: '', name: raw, key: 'texto|' + normalizeText(raw) };
+  const qty = parseQuantity(m[1]);
+  if (qty == null) return { qty: null, unit: '', name: raw, key: 'texto|' + normalizeText(raw) };
+  const unitWord = normalizeText(m[2] || '');
+  const unitInfo = SHOPPING_UNITS[unitWord];
+  let name = unitInfo ? (m[3] || '') : ((m[2] || '') + ' ' + (m[3] || '')).trim();
+  name = name.replace(/^de\s+/i, '').trim();
+  if (!name) return { qty: null, unit: '', name: raw, key: 'texto|' + normalizeText(raw) };
+  const unit = unitInfo ? unitInfo[0] : '';
+  return {
+    qty: qty * (unitInfo ? unitInfo[1] : 1), unit, name,
+    key: unit + '|' + normalizeText(name).replace(/\s+/g, ' ')
+  };
+}
+function formatShoppingLine(parsed) {
+  if (parsed.qty == null) return parsed.name;
+  if (parsed.unit === 'g' && parsed.qty >= 1000)
+    return formatQty(parsed.qty / 1000) + ' kg de ' + parsed.name;
+  if (parsed.unit === 'ml' && parsed.qty >= 1000)
+    return formatQty(parsed.qty / 1000) + ' l de ' + parsed.name;
+  const unit = parsed.qty <= 1 ? parsed.unit.replace(/s$/, '') : parsed.unit;
+  return formatQty(parsed.qty) +
+    (parsed.unit ? ' ' + unit + ' de ' : ' ') + parsed.name;
+}
+function mergeShoppingLine(texto, origen, fuente) {
+  const parsed = parseShoppingLine(texto);
+  const existing = State.extras.shopping.find(i => !i.checked &&
+    parseShoppingLine(i.texto).key === parsed.key);
+  if (existing) {
+    const current = parseShoppingLine(existing.texto);
+    if (parsed.qty != null && current.qty != null) {
+      existing.texto = formatShoppingLine({
+        qty: current.qty + parsed.qty, unit: parsed.unit, name: current.name
+      });
+      if (existing.origen && origen && existing.origen !== origen &&
+          fuente !== 'plan')
+        existing.origen = 'Varias recetas';
+      return 'merged';
+    }
+    return 'duplicate';
+  }
+  State.extras.shopping.push({
+    id: generateId('s'), texto: parsed.qty == null ? texto : formatShoppingLine(parsed),
+    checked: false, origen: origen || 'Manual', fuente: fuente || 'manual'
+  });
+  return 'added';
+}
+function addIngredientsToShopping(recipe, portions, origin, fuente) {
   const lines = parseLines(scaledIngredients(recipe, portions))
     .filter(l => !/:\s*$/.test(l));
-  lines.forEach(texto => State.extras.shopping.push({
-    id: generateId('s'), texto, checked: false,
-    origen: origin || recipe.nombre
-  }));
-  return lines.length;
+  const result = { total: lines.length, added: 0, merged: 0, duplicate: 0 };
+  lines.forEach(texto => {
+    result[mergeShoppingLine(texto, origin || recipe.nombre, fuente || 'receta')]++;
+  });
+  return result;
 }
 
 /* ================= Vista: plan semanal ================= */
@@ -2152,7 +2384,7 @@ function viewSettings() {
   h += '<div style="margin-top:18px"><button type="button" class="btn btn-ghost" data-action="clear-all" style="color:var(--danger)">' +
     Icons.trash + ' Borrar todos los datos</button></div></section>';
   h += '<section class="card pad"><h2 style="font-family:var(--font-display);margin:0 0 10px">Acerca de</h2>' +
-    '<p style="color:var(--text-2);line-height:1.6;margin:0 0 8px"><strong>Mi Recetario v7.0.1</strong> — tu recetario personal, ' +
+    '<p style="color:var(--text-2);line-height:1.6;margin:0 0 8px"><strong>Mi Recetario v' + CONFIG.APP_VERSION + '</strong> — tu recetario personal, ' +
     'sin conexión y sin cuentas. Formato de respaldo 5.4, compatible con las versiones anteriores.</p>' +
     '<p style="margin:0;font-weight:750;color:var(--accent-2)">' + esc(AI_CREDIT) + '</p>' +
     '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">' +
@@ -2615,7 +2847,7 @@ function printRecipe(recipe) {
     '</ul><h2>Preparación</h2><ol>' +
     parseLines(recipe.pasos).map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>' +
     (recipe.notaFinal ? '<h2>Nota</h2><p>' + esc(recipe.notaFinal) + '</p>' : '') +
-    '<footer>Mi Recetario v7.0.1 · ' + esc(AI_CREDIT) + '</footer></body></html>');
+    '<footer>Mi Recetario v' + CONFIG.APP_VERSION + ' · ' + esc(AI_CREDIT) + '</footer></body></html>');
   w.document.close();
   w.focus();
   setTimeout(() => w.print(), 350);
@@ -2640,9 +2872,10 @@ function openRecipe(id) {
   goView('detail');
 }
 function manageCategories() {
-  if (State.view === 'editor' && editorDraft && byId('recipeForm')) readEditorDraft();
-  State.view = 'settings';
-  render();
+  if (State.view === 'editor' && editorDraft && byId('recipeForm')) {
+    readEditorDraft(); persistEditorDraft();
+  }
+  goView('settings', { keepScroll: true });
   const slot = document.createElement('div');
   slot.innerHTML = '<section class="card pad" id="catManager" style="margin-bottom:18px">' +
     '<h2 style="font-family:var(--font-display);margin:0 0 14px">Categorías</h2>' +
@@ -2678,6 +2911,10 @@ function manageCategories() {
 async function handleActionClick(e) {
   const el = e.target.closest('[data-action]');
   if (!el) return;
+  if (el.tagName === 'A') {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
+    e.preventDefault();
+  }
   const action = el.dataset.action;
   const id = el.dataset.id;
   const recipe = id ? recipeById(id) : State.recipe;
@@ -2722,33 +2959,84 @@ async function handleActionClick(e) {
       State.extras.viewMode = el.dataset.mode;
       Storage.saveDebounced(); render();
       break;
-    case 'new-recipe':
-      editorDraft = newDraft(null);
+    case 'new-recipe': {
+      if (editorDraft && draftHasContent(editorDraft) && editorIsDirty() && !editorDraft.id) {
+        goView('editor'); // retoma el borrador en vez de pisarlo
+        Toast.show('Retomé tu borrador sin terminar', Icons.edit);
+        break;
+      }
+      if (editorDraft && draftHasContent(editorDraft) && editorIsDirty()) {
+        const replace = await Modal.confirm('Tienes un borrador sin terminar',
+          '«' + (editorDraft.nombre || 'Sin nombre') + '» está a medio editar. ' +
+          'Si empiezas una receta nueva, ese borrador se descarta.',
+          'Descartar y empezar');
+        if (!replace) { goView('editor'); break; }
+      }
+      setEditorDraft(newDraft(null));
       goView('editor');
       break;
-    case 'edit-recipe':
-      editorDraft = newDraft(recipe);
+    }
+    case 'edit-recipe': {
+      if (editorDraft && editorDraft.id === (recipe && recipe.id) && editorIsDirty()) {
+        goView('editor'); // retoma la edición en curso de esta misma receta
+        break;
+      }
+      if (editorDraft && draftHasContent(editorDraft) && editorIsDirty()) {
+        const replace = await Modal.confirm('Tienes un borrador sin terminar',
+          '«' + (editorDraft.nombre || 'Sin nombre') + '» está a medio editar. ' +
+          'Si editas otra receta, ese borrador se descarta.',
+          'Descartar y editar');
+        if (!replace) { goView('editor'); break; }
+      }
+      setEditorDraft(newDraft(recipe));
       goView('editor');
       break;
-    case 'editor-cancel':
-      editorDraft = null;
-      goView(State.currentRecipeId ? 'detail' : 'recipes');
+    }
+    case 'draft-resume':
+      goView('editor');
       break;
+    case 'draft-discard': {
+      const go = await Modal.confirm('Descartar borrador',
+        'Se borra la receta sin terminar. Esto no toca tus recetas guardadas.',
+        'Eliminar borrador');
+      if (go) { clearEditorDraft(); render(); }
+      break;
+    }
+    case 'editor-cancel': {
+      if (byId('recipeForm')) readEditorDraft();
+      if (editorDraft && draftHasContent(editorDraft) && editorIsDirty()) {
+        const discard = await Modal.confirm('¿Descartar los cambios?',
+          'Tu borrador se guarda solo: si cancelas sin descartar, podrás ' +
+          'seguir editando luego desde el inicio.',
+          'Descartar cambios', 'Guardar borrador');
+        if (!discard) {
+          persistEditorDraft();
+          goView(editorDraft.id && State.currentRecipeId ? 'detail' : 'home');
+          break;
+        }
+      }
+      clearEditorDraft();
+      goView(State.currentRecipeId && recipeById(State.currentRecipeId) ? 'detail' : 'recipes');
+      break;
+    }
     case 'editor-remove-photo':
       readEditorDraft();
       editorDraft.fotoPath = ''; delete editorDraft.mediaType;
+      persistEditorDraft();
       render();
       break;
     case 'step-photo-remove': {
       readEditorDraft();
       const i = parseInt(el.dataset.index, 10);
       if (editorDraft.stepPhotos[i] !== undefined) editorDraft.stepPhotos[i] = '';
+      persistEditorDraft();
       render();
       break;
     }
     case 'timer-add-row': {
       readEditorDraft();
       editorDraft.timers.push({ id: generateId('t'), name: '', durationSeconds: 300, remainingSeconds: 300, running: false, endAt: 0 });
+      persistEditorDraft();
       render();
       break;
     }
@@ -2757,6 +3045,7 @@ async function handleActionClick(e) {
       const rows = $$('#timersEditor .timer-edit-row');
       const idx = rows.indexOf(el.closest('.timer-edit-row'));
       if (idx >= 0) editorDraft.timers.splice(idx, 1);
+      persistEditorDraft();
       render();
       break;
     }
@@ -2770,6 +3059,7 @@ async function handleActionClick(e) {
       if (parsed.nombre) editorDraft.nombre = parsed.nombre;
       if (parsed.ingredientes.length) editorDraft.ingredientes = parsed.ingredientes.join('\n');
       if (parsed.pasos.length) editorDraft.pasos = parsed.pasos.join('\n');
+      persistEditorDraft();
       render();
       Toast.show('Receta separada: revisa y guarda', Icons.sparkle);
       break;
@@ -2807,9 +3097,11 @@ async function handleActionClick(e) {
       break;
     case 'add-shopping': {
       if (recipe) {
-        const n = addIngredientsToShopping(recipe, currentPortions(recipe));
+        const res = addIngredientsToShopping(recipe, currentPortions(recipe));
         await Storage.save();
-        Toast.show(n + ' ingredientes añadidos a la compra', Icons.cart, {
+        Toast.show(res.total + ' ingredientes en tu compra' +
+          (res.merged ? ' (' + res.merged + ' sumados a los que ya tenías)' : ''),
+          Icons.cart, {
           actionLabel: 'Ver lista', onAction: () => goView('shopping')
         });
         render();
@@ -2965,17 +3257,25 @@ async function handleActionClick(e) {
       break;
     }
     case 'plan-to-shopping': {
-      let total = 0;
+      const hasPlan = DAYS.some(([day]) => (State.extras.plan[day] || []).length);
+      if (!hasPlan) { Toast.show('Tu semana está vacía: asigna recetas primero', Icons.calendar); break; }
+      // Regenerar reemplaza lo pendiente del plan: nunca duplica la semana.
+      State.extras.shopping = State.extras.shopping
+        .filter(i => i.checked || i.fuente !== 'plan');
+      let total = 0, merged = 0;
       DAYS.forEach(([day, label]) => {
         (State.extras.plan[day] || []).forEach(entry => {
           const r = recipeById(entry.recipeId);
-          if (r) total += addIngredientsToShopping(r, entry.porciones, label + ' · ' + r.nombre);
+          if (!r) return;
+          const res = addIngredientsToShopping(r, entry.porciones,
+            label + ' · ' + r.nombre, 'plan');
+          total += res.total; merged += res.merged;
         });
       });
-      if (!total) { Toast.show('Tu semana está vacía: asigna recetas primero', Icons.calendar); break; }
       await Storage.save();
       goView('shopping');
-      Toast.show(total + ' ingredientes de la semana en tu lista', Icons.cart);
+      Toast.show('Compra de la semana lista: ' + total + ' ingredientes' +
+        (merged ? ', ' + merged + ' sumados entre recetas' : ''), Icons.cart);
       break;
     }
     case 'note-new': State.editingNoteId = null; goView('noteEditor'); break;
@@ -3061,8 +3361,9 @@ async function handleActionClick(e) {
       if (!go) break;
       State.categories = []; State.recipes = []; State.attempts = []; State.notes = [];
       State.extras = defaultExtras(); State.portionsMap = {};
+      clearEditorDraft();
       await Storage.save();
-      goView('home');
+      goView('home', { replace: true });
       Toast.show('Todos los datos eliminados', Icons.trash, {
         actionLabel: 'Deshacer', duration: 9000,
         onAction: async () => {
@@ -3101,12 +3402,6 @@ document.addEventListener('submit', async e => {
   Toast.show('Nota guardada', Icons.check);
 });
 document.addEventListener('keydown', e => {
-  const favDot = e.target && e.target.closest ? e.target.closest('.fav-dot[data-action]') : null;
-  if (favDot && (e.key === 'Enter' || e.key === ' ')) {
-    e.preventDefault();
-    favDot.click();
-    return;
-  }
   if (!byId('modalOverlay').hidden) {
     if (e.key === 'Escape') Modal.close(false);
     if (e.key === 'Tab') {
@@ -3215,17 +3510,25 @@ async function init() {
     try { Storage.normalizeAll(); } catch (e) {}
     setTimeout(() => Toast.show('Hubo un problema cargando tus datos. Exporta un respaldo si puedes.', Icons.warn), 600);
   }
+  restoreEditorDraft();
+  $$('[data-app-version]').forEach(el => { el.textContent = 'v' + CONFIG.APP_VERSION; });
   // Atajos del manifest y enlaces profundos
   const params = new URLSearchParams(window.location.search);
-  if (params.get('accion') === 'nueva-receta') {
-    editorDraft = newDraft(null);
-    State.view = 'editor';
-  } else if (params.get('vista') === 'favoritos') {
-    State.filterCat = 'fav'; State.filterFav = true; State.view = 'recipes';
-  } else if (params.get('vista') === 'compras') State.view = 'shopping';
-  else if (params.get('vista') === 'semana') State.view = 'planner';
+  let initialRoute = null;
+  if (params.get('accion') === 'nueva-receta') initialRoute = { view: 'editor', editorId: '' };
+  else if (params.get('vista') === 'favoritos') {
+    State.filterCat = 'fav'; State.filterFav = true; initialRoute = { view: 'recipes' };
+  } else if (params.get('vista') === 'compras') initialRoute = { view: 'shopping' };
+  else if (params.get('vista') === 'semana') initialRoute = { view: 'planner' };
+  else if (window.location.hash) initialRoute = parseRoute(window.location.hash);
   byId('app').hidden = false;
-  render();
+  if (initialRoute) applyRoute(initialRoute);
+  else render();
+  try {
+    window.history.replaceState(null, '',
+      window.location.pathname + routeHash());
+  } catch (e) {}
+  window.addEventListener('hashchange', () => applyRoute());
   setupPWA();
   setTimeout(() => {
     const splash = byId('splash');
@@ -3237,6 +3540,8 @@ async function init() {
 window.App = {
   state: State, storage: Storage, dataIO: DataIO, timers: Timers, cook: Cook,
   scaleIngredientsText, parseQuantity, formatQty, detectStepTimers,
+  parseShoppingLine, formatShoppingLine, mergeShoppingLine,
+  addIngredientsToShopping, parseRoute, routeHash, recipeCardHtml,
   goView, openRecipe, version: CONFIG.APP_VERSION, backupVersion: CONFIG.VERSION
 };
 if (document.readyState === 'loading')

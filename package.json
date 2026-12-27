@@ -1,0 +1,10 @@
+{
+  "description": "PWA de recetas sin backend: todo vive en tu dispositivo.",
+  "name": "mi-recetario",
+  "private": true,
+  "scripts": {
+    "check": "node --check app.js && node --check sw.js && node --test tests/app.test.mjs",
+    "test": "node --test tests/app.test.mjs"
+  },
+  "version": "7.1.0"
+}

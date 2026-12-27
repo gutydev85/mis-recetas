@@ -1,0 +1,163 @@
+// Pruebas de la lógica crítica de Mi Recetario, sin dependencias:
+// se carga app.js en una VM con un DOM mínimo y se usa window.App.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+function makeElement() {
+  return {
+    hidden: false, textContent: '', innerHTML: '', value: '',
+    dataset: {}, style: { setProperty() {} },
+    classList: { add() {}, remove() {}, toggle() {} },
+    addEventListener() {}, removeEventListener() {}, focus() {},
+    setAttribute() {}, getAttribute() { return null; },
+    querySelector() { return null; }, querySelectorAll() { return []; },
+    closest() { return null; }, click() {}, remove() {}
+  };
+}
+
+function loadApp() {
+  const elements = new Map();
+  const store = new Map();
+  const sandbox = {
+    console, setTimeout, clearTimeout, setInterval, clearInterval,
+    URL, URLSearchParams, Blob, crypto: globalThis.crypto,
+    navigator: { userAgent: 'node-test' },
+    location: { hash: '', search: '', pathname: '/', protocol: 'https:' },
+    history: {
+      pushState(_s, _t, url) { sandbox.location.hash = String(url); },
+      replaceState(_s, _t, url) { sandbox.location.hash = String(url); }
+    },
+    localStorage: {
+      getItem: k => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: k => store.delete(k)
+    },
+    matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }),
+    addEventListener() {}, removeEventListener() {},
+    document: {
+      readyState: 'loading', title: '',
+      documentElement: makeElement(),
+      body: makeElement(),
+      addEventListener() {},
+      getElementById(id) {
+        if (!elements.has(id)) elements.set(id, makeElement());
+        return elements.get(id);
+      },
+      querySelector() { return makeElement(); },
+      querySelectorAll() { return []; },
+      createElement() { return makeElement(); }
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(readFileSync(new URL('../app.js', import.meta.url), 'utf8'), sandbox);
+  return sandbox.window.App;
+}
+
+const App = loadApp();
+// Los objetos vienen de otra VM: comparar por valor, no por prototipo.
+const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
+
+test('versión de la app', () => {
+  assert.equal(App.version, '7.1.0');
+  assert.equal(App.backupVersion, 5.4);
+});
+
+test('escalado de cantidades con fracciones exactas', () => {
+  assert.equal(App.scaleIngredientsText('3 1/3 yemas', 0.5), '1 2/3 yemas');
+  assert.equal(App.scaleIngredientsText('200 g de harina', 2), '400 g de harina');
+  assert.equal(App.scaleIngredientsText('2-3 huevos', 2), '4-6 huevos');
+  assert.equal(App.scaleIngredientsText('Para la masa:', 2), 'Para la masa:');
+  assert.equal(App.scaleIngredientsText('sal al gusto', 3), 'sal al gusto');
+  assert.equal(App.parseQuantity('1 1/2'), 1.5);
+  assert.equal(App.formatQty(0.5), '1/2');
+});
+
+test('temporizadores detectados en un paso', () => {
+  const secs = t => App.detectStepTimers(t).map(x => x.seconds);
+  eq(secs('hornea 30 minutos'), [1800]);
+  eq(secs('deja reposar 1 hora y 30 minutos'), [5400]);
+  eq(secs('cocina 1 hora 15 min'), [4500]);
+  eq(secs('espera media hora'), [1800]);
+  eq(secs('espera una hora y media'), [5400]);
+  eq(secs('10 a 12 minutos al horno'), [720]);
+  eq(secs('mezcla bien y sirve'), []);
+});
+
+test('la lista de compras suma cantidades compatibles', () => {
+  App.state.extras.shopping = [];
+  assert.equal(App.mergeShoppingLine('200 g de harina', 'Pan', 'receta'), 'added');
+  assert.equal(App.mergeShoppingLine('300 g de harina', 'Galletas', 'receta'), 'merged');
+  assert.equal(App.state.extras.shopping.length, 1);
+  assert.equal(App.state.extras.shopping[0].texto, '500 g de harina');
+  assert.equal(App.state.extras.shopping[0].origen, 'Varias recetas');
+
+  App.mergeShoppingLine('1 kg de harina', 'Pan', 'receta');
+  assert.equal(App.state.extras.shopping[0].texto, '1 1/2 kg de harina');
+
+  App.mergeShoppingLine('2 huevos', 'Pan', 'receta');
+  App.mergeShoppingLine('3 huevos', 'Flan', 'receta');
+  assert.ok(App.state.extras.shopping.some(i => i.texto === '5 huevos'));
+
+  assert.equal(App.mergeShoppingLine('sal al gusto', 'Pan', 'receta'), 'added');
+  assert.equal(App.mergeShoppingLine('sal al gusto', 'Flan', 'receta'), 'duplicate');
+  // Unidades distintas no se fusionan a la fuerza
+  App.mergeShoppingLine('1 taza de harina', 'Pan', 'receta');
+  assert.ok(App.state.extras.shopping.some(i => i.texto === '1 taza de harina'));
+});
+
+test('rutas con hash para el botón atrás', () => {
+  eq(App.parseRoute('#/recetas'), { view: 'recipes' });
+  eq(App.parseRoute('#/receta/abc%20123'),
+    { view: 'detail', recipeId: 'abc 123' });
+  eq(App.parseRoute('#/nueva-receta'),
+    { view: 'editor', editorId: '' });
+  eq(App.parseRoute(''), { view: 'home' });
+  eq(App.parseRoute('#/no-existe'), { view: 'home' });
+  App.state.view = 'detail';
+  App.state.currentRecipeId = 'r 1';
+  assert.equal(App.routeHash(), '#/receta/r%201');
+});
+
+test('tarjeta de receta: enlace y favorito sin anidar controles', () => {
+  App.state.categories = [{ id: 'c1', nombre: 'Comidas' }];
+  App.state.attempts = [];
+  const html = App.recipeCardHtml({
+    id: 'r1', nombre: 'Sopa <b>rica</b>', categoriaId: 'c1',
+    tiempoMinutos: 20, porciones: 4, favorito: true, fotoPath: '',
+    ingredientes: '', pasos: '', etiquetas: []
+  });
+  assert.match(html, /^<article class="recipe-card">/);
+  assert.match(html, /<div class="thumb">/);
+  assert.match(html, /<a class="card-link" href="#\/receta\/r1"/);
+  assert.match(html, /<button type="button" class="fav-dot on"/);
+  assert.doesNotMatch(html, /<button[^>]*>.*<a /s);
+  assert.match(html, /Sopa &lt;b&gt;rica&lt;\/b&gt;/);
+});
+
+test('validación de respaldo no toca los datos actuales', () => {
+  App.state.recipes = [{ id: 'keep', nombre: 'No tocar' }];
+  assert.throws(() => App.dataIO.validate({ recipes: 'no' }), /respaldo/);
+  assert.throws(() => App.dataIO.validate(null), /respaldo/);
+  const clean = App.dataIO.validate({
+    version: 5.4,
+    categories: [{ id: 'c1', nombre: 'Comidas' }],
+    recipes: [{ id: 'r1', nombre: 'Sopa', categoriaId: 'c1',
+                ingredientes: '1 l de agua', pasos: 'Hierve', porciones: 2 }]
+  });
+  assert.equal(clean.recipes.length, 1);
+  assert.equal(clean.recipes[0].nombre, 'Sopa');
+  assert.equal(App.state.recipes[0].id, 'keep');
+});
+
+test('tarjetas: miniatura con proporción y dos columnas en celular', () => {
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.recipe-card \.thumb\{[^}]*aspect-ratio:4\/3/);
+  assert.match(css, /\.recipe-card \.thumb img[^}]*position:absolute;inset:0/);
+  assert.match(css, /@media\(max-width:640px\)\{[\s\S]*?\.recipe-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(css, /\.card-link::after\{content:'';position:absolute;inset:0/);
+  assert.match(css, /minmax\(230px,280px\)/);
+});
