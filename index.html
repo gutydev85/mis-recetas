@@ -1,29 +1,29 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="dark">
+<html lang="es" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#171008">
+<meta name="theme-color" content="#f7e3c8">
 <meta name="description" content="Tu recetario personal: guarda recetas, cocina paso a paso y funciona sin conexión. Tus datos no salen de tu dispositivo.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Recetario">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Mi Recetario</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <script>
 /* Tema antes del primer pintado, para que no haya destello. */
 (function () {
   try {
-    var t = localStorage.getItem('mr_theme') || 'dark';
+    var t = localStorage.getItem('mr_theme') || 'light';
     if (t === 'system') t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-    document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light';
     var fs = parseFloat(localStorage.getItem('mr_font_scale') || '1');
     if (fs >= 0.85 && fs <= 1.3) document.documentElement.style.setProperty('--font-scale', fs);
   } catch (e) {}
@@ -34,11 +34,9 @@
 
 <div id="splash" class="splash" aria-hidden="true">
   <div class="splash-inner">
-    <div class="splash-logo">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
-    </div>
+    <img class="splash-logo" src="icon-512.png" alt="" width="512" height="512">
     <div class="splash-title">Mi Recetario</div>
-    <div class="splash-sub">Tu cocina, tu ritmo · <span data-app-version>v7.1.0</span></div>
+    <div class="splash-sub">Tu cocina, tu ritmo · <span data-app-version>v7.2.0</span></div>
     <div class="splash-bar"><span></span></div>
   </div>
 </div>
@@ -46,12 +44,10 @@
 <div id="app" class="app" hidden>
   <aside class="sidebar" aria-label="Navegación principal">
     <div class="brand">
-      <div class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
-      </div>
+      <img class="brand-mark" src="icon-192.png" alt="" width="192" height="192">
       <div>
         <div class="brand-name">Mi Recetario</div>
-        <div class="brand-version"><span data-app-version>v7.1.0</span> · sin conexión, sin cuentas</div>
+        <div class="brand-version"><span data-app-version>v7.2.0</span> · sin conexión, sin cuentas</div>
       </div>
     </div>
     <nav class="side-nav" id="sideNav"></nav>

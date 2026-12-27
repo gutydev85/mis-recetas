@@ -62,7 +62,7 @@ const App = loadApp();
 const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 
 test('versión de la app', () => {
-  assert.equal(App.version, '7.1.0');
+  assert.equal(App.version, '7.2.0');
   assert.equal(App.backupVersion, 5.4);
 });
 
@@ -130,7 +130,7 @@ test('tarjeta de receta: enlace y favorito sin anidar controles', () => {
     tiempoMinutos: 20, porciones: 4, favorito: true, fotoPath: '',
     ingredientes: '', pasos: '', etiquetas: []
   });
-  assert.match(html, /^<article class="recipe-card">/);
+  assert.match(html, /^<article class="recipe-card" data-action="open-recipe" data-id="r1">/);
   assert.match(html, /<div class="thumb">/);
   assert.match(html, /<a class="card-link" href="#\/receta\/r1"/);
   assert.match(html, /<button type="button" class="fav-dot on"/);
@@ -160,4 +160,44 @@ test('tarjetas: miniatura con proporción y dos columnas en celular', () => {
   assert.match(css, /@media\(max-width:640px\)\{[\s\S]*?\.recipe-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
   assert.match(css, /\.card-link::after\{content:'';position:absolute;inset:0/);
   assert.match(css, /minmax\(230px,280px\)/);
+});
+
+test('comandos de voz: sinónimos y números en palabras', () => {
+  const type = t => (App.parseVoiceCommand(t) || {}).type;
+  assert.equal(type('siguiente'), 'next');
+  assert.equal(type('oye foca, avanza por favor'), 'next');
+  assert.equal(type('anterior'), 'prev');
+  assert.equal(type('repite el paso'), 'repeat');
+  assert.equal(type('ingredientes'), 'ingredients');
+  assert.equal(type('todos los pasos'), 'all-steps');
+  assert.equal(type('ayuda'), 'help');
+  assert.equal(type('silencio'), 'silence');
+  assert.equal(type('deja de escuchar'), 'stop-listening');
+  assert.equal(type('salir'), 'exit');
+  assert.equal(type('en qué paso voy'), 'where');
+  assert.equal(type('cuánto falta'), 'timer-remaining');
+  assert.equal(type('pausa el temporizador'), 'timer-pause');
+  assert.equal(type('cancela el temporizador'), 'timer-cancel');
+  const timer = App.parseVoiceCommand('pon un temporizador de diez minutos');
+  assert.equal(timer.type, 'timer-start');
+  assert.equal(timer.value, 600);
+  const timer2 = App.parseVoiceCommand('temporizador de una hora y media');
+  assert.equal(timer2.value, 5400);
+  const goto = App.parseVoiceCommand('ve al paso tres');
+  assert.equal(goto.type, 'goto');
+  assert.equal(goto.value, 2);
+  const stars = App.parseVoiceCommand('cinco estrellas');
+  assert.equal(stars.type, 'rate');
+  assert.equal(stars.value, 5);
+  assert.equal(App.parseVoiceCommand('qué bonito día'), null);
+});
+
+test('identidad visual de la foca chef', () => {
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(css, /--bg:#f7e3c8/);
+  assert.match(css, /\.voice-bar\{/);
+  assert.match(html, /<img class="brand-mark" src="icon-192\.png"/);
+  assert.match(html, /<img class="splash-logo" src="icon-512\.png"/);
+  assert.match(html, /Baloo\+2/);
 });

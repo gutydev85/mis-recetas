@@ -1,4 +1,4 @@
-/* Mi Recetario v7.1.0 — tarjetas corregidas, historial, borrador
+/* Mi Recetario v7.2.0 — tarjetas corregidas, historial, borrador
    persistente y compras que se suman. Antes: rework completo (dashboard, plan semanal, compras
    global, conversor, estadísticas y modo cocinar inmersivo).
    El formato de respaldo sigue siendo 5.4 y los datos guardados por las
@@ -10,7 +10,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.1.0',
+  APP_VERSION: '7.2.0',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -1222,7 +1222,8 @@ function recipeCardHtml(recipe, preview) {
       '" data-action="open-recipe" data-id="' + esc(recipe.id) + '">' +
       esc(recipe.nombre) + '</a>';
   return '<article class="recipe-card' + (preview ? ' preview' : '') + '"' +
-    (preview ? ' aria-hidden="true"' : '') + '>' +
+    (preview ? ' aria-hidden="true"'
+      : ' data-action="open-recipe" data-id="' + esc(recipe.id) + '"') + '>' +
     '<div class="thumb">' + mediaHtml(recipe) + '</div>' +
     '<div class="body"><h3>' + title + '</h3>' +
     '<div class="badges">' + badgesHtml(recipe) + '</div></div>' + fav + '</article>';
@@ -1428,7 +1429,7 @@ function viewHome() {
         '<button type="button" class="btn btn-primary" data-action="cook" data-id="' + esc(featured.id) + '">' + Icons.chef + ' Cocinar ahora</button>' +
         '<button type="button" class="btn btn-ghost" data-action="surprise">' + Icons.shuffle + ' Sorpréndeme</button>' +
       '</div></div>' +
-      '<div class="hero-media">' + mediaHtml(featured) + '</div></section>';
+      '<div class="hero-media">' + (safeMediaSrc(featured.fotoPath) ? mediaHtml(featured) : '<img class="hero-seal" src="icon-512.png" alt="La foca chef de Mi Recetario">') + '</div></section>';
   } else {
     h += '<section class="hero"><div class="hero-text">' +
       '<span class="eyebrow">Mi Recetario v' + CONFIG.APP_VERSION + '</span>' +
@@ -1438,7 +1439,7 @@ function viewHome() {
       '<div class="hero-actions">' +
         '<button type="button" class="btn btn-primary" data-action="new-recipe">' + Icons.plus + ' Crear mi primera receta</button>' +
         '<button type="button" class="btn btn-ghost" data-action="import">' + Icons.upload + ' Importar respaldo</button>' +
-      '</div></div><div class="hero-media"><div class="ph" style="position:absolute;inset:0;display:grid;place-items:center;color:var(--cream)">' + Icons.utensils + '</div></div></section>';
+      '</div></div><div class="hero-media"><img class="hero-seal" src="icon-512.png" alt="La foca chef de Mi Recetario"></div></section>';
   }
   h += searchBoxHtml('Busca por nombre, ingrediente o categoría…');
   if (sessionRecipe) {
@@ -2327,7 +2328,7 @@ function bindConverter() {
 
 /* ================= Vista: ajustes ================= */
 function viewSettings() {
-  const theme = lsGet(CONFIG.STORAGE_KEYS.theme) || 'dark';
+  const theme = lsGet(CONFIG.STORAGE_KEYS.theme) || 'light';
   const rawFontScale = parseFloat(lsGet(CONFIG.STORAGE_KEYS.fontScale) || '1');
   const fontScale = Number.isFinite(rawFontScale)
     ? Math.max(0.85, Math.min(1.3, rawFontScale)) : 1;
@@ -2356,7 +2357,7 @@ function viewSettings() {
   h += '<section class="card pad" style="margin-bottom:18px"><h2 style="font-family:var(--font-display);margin:0 0 6px">Cocina y avisos</h2>' +
     switchRow('sound', 'Sonidos', 'Avisos al terminar temporizadores y al guardar', sound) +
     switchRow('notifications', 'Notificaciones de temporizador', 'Aviso aunque cambies de app', notif) +
-    switchRow('autoread', 'Leer pasos en voz alta', 'Al avanzar en el modo cocinar', autoRead) +
+    switchRow('autoread', 'Leer pasos en voz alta', 'Al avanzar en el modo cocinar. Con el micrófono puedes decir «siguiente», «temporizador de 10 minutos» o «ayuda».', autoRead) +
     '</section>';
   h += '<section class="card pad" style="margin-bottom:18px"><h2 style="font-family:var(--font-display);margin:0 0 6px">Tus datos</h2>' +
     '<p style="color:var(--text-2);line-height:1.55;margin:0 0 6px">Guardado en: <strong>' + esc(backendLabel) + '</strong>. ' +
@@ -2435,14 +2436,123 @@ function bindSettings() {
   } else if (info) info.textContent = '';
 }
 function applyTheme(theme) {
-  if (!['dark', 'light', 'system'].includes(theme)) theme = 'dark';
+  if (!['dark', 'light', 'system'].includes(theme)) theme = 'light';
   lsSet(CONFIG.STORAGE_KEYS.theme, theme);
   const resolved = theme === 'system'
     ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
     : theme;
   document.documentElement.dataset.theme = resolved;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', resolved === 'light' ? '#faf1de' : '#171008');
+  if (meta) meta.setAttribute('content', resolved === 'light' ? '#f7e3c8' : '#241a16');
+}
+
+/* ================= Comandos de voz =================
+   El reconocimiento del navegador varía mucho según cómo se pronuncie,
+   así que el parser acepta sinónimos, números en palabras («diez minutos»,
+   «paso tres») y frases naturales («pon un temporizador de cinco minutos»).
+   Es una función pura: se prueba en tests/app.test.mjs. */
+const VOICE_NUMBERS = {
+  cero: 0, un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5,
+  seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12,
+  trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17,
+  dieciocho: 18, diecinueve: 19, veinte: 20, veintiuno: 21, veintidos: 22,
+  veintitres: 23, veinticuatro: 24, veinticinco: 25, veintiseis: 26,
+  veintisiete: 27, veintiocho: 28, veintinueve: 29, treinta: 30,
+  cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80,
+  noventa: 90, cien: 100
+};
+function voiceNumberValue(text) {
+  const t = normalizeText(text).trim();
+  if (/^\d+$/.test(t)) return parseInt(t, 10);
+  const parts = t.split(/\s+y\s+/);
+  if (parts.length === 2 && VOICE_NUMBERS[parts[0]] >= 30 &&
+      VOICE_NUMBERS[parts[1]] >= 1 && VOICE_NUMBERS[parts[1]] <= 9)
+    return VOICE_NUMBERS[parts[0]] + VOICE_NUMBERS[parts[1]];
+  return VOICE_NUMBERS[t] != null ? VOICE_NUMBERS[t] : null;
+}
+function voiceNumbersToDigits(text) {
+  return normalizeText(text)
+    .replace(/\b(treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa)\s+y\s+(uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)\b/g,
+      (m, a, b) => String(VOICE_NUMBERS[a] + VOICE_NUMBERS[b]))
+    .replace(new RegExp('\\b(' + Object.keys(VOICE_NUMBERS).join('|') + ')\\b', 'g'),
+      m => String(VOICE_NUMBERS[m]));
+}
+function parseVoiceCommand(rawText) {
+  let said = normalizeText(rawText)
+    .replace(/[¿?¡!.,;:]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^(oye\s+)?(foca|recetario)\b\s*/, '')
+    .replace(/\bpor favor\b/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!said) return null;
+  const has = re => re.test(said);
+  const cmd = (type, label, value) => ({ type, label, value, said });
+
+  if (has(/\b(ayuda|que puedo decir|comandos|que comandos hay)\b/))
+    return cmd('help', 'Ver comandos');
+  if (has(/\b(deja de escuchar|apaga el microfono|silencia el microfono|para de escuchar)\b/))
+    return cmd('stop-listening', 'Dejar de escuchar');
+  if (has(/\b(silencio|calla|callate|deja de leer|para de leer|deten la lectura|no leas)\b/))
+    return cmd('silence', 'Silenciar lectura');
+  if (has(/\b(salir|sal del modo|cerrar el modo|terminar el modo|quiero salir)\b/))
+    return cmd('exit', 'Salir del modo cocinar');
+  if (has(/\b(cierra|cerrar|oculta|quita)\b.*\b(panel|ventana|ingredientes|pasos)\b/) ||
+      said === 'cerrar')
+    return cmd('close-panel', 'Cerrar panel');
+
+  // Temporizadores con duración: «pon un temporizador de diez minutos»
+  if (has(/\b(temporizador|cronometro|cuenta atras|alarma)\b/)) {
+    if (has(/\b(pausa|pausar|deten|para)\b/)) return cmd('timer-pause', 'Pausar temporizador');
+    if (has(/\b(reanuda|reanudar|continua|sigue|arranca)\b/)) return cmd('timer-resume', 'Reanudar temporizador');
+    if (has(/\b(cancela|cancelar|quita|elimina|borra)\b/)) return cmd('timer-cancel', 'Cancelar temporizador');
+    if (has(/\b(cuanto falta|cuanto queda|cuanto tiempo)\b/)) return cmd('timer-remaining', 'Cuánto falta');
+    const detected = detectStepTimers(voiceNumbersToDigits(said));
+    if (detected.length)
+      return cmd('timer-start', 'Temporizador ' + detected[0].label, detected[0].seconds);
+    return cmd('timer-detected', 'Iniciar el temporizador del paso');
+  }
+  if (has(/\b(cuanto falta|cuanto queda para)\b/))
+    return cmd('timer-remaining', 'Cuánto falta');
+
+  if (has(/\b(ingredientes|que necesito|que lleva|mise en place)\b/))
+    return cmd('ingredients', 'Ver ingredientes');
+  if (has(/\b(todos los pasos|ver pasos|lista de pasos|que pasos hay)\b/))
+    return cmd('all-steps', 'Ver todos los pasos');
+  if (has(/\b(en que paso voy|que paso es|donde voy|paso actual)\b/))
+    return cmd('where', 'En qué paso voy');
+
+  const gotoMatch = said.match(/\b(?:paso|ve al paso|ir al paso|salta al paso)\s+(\d+|[a-z]+(?:\s+y\s+[a-z]+)?)\b/);
+  if (gotoMatch) {
+    const n = voiceNumberValue(gotoMatch[1]);
+    if (n != null && n >= 1) return cmd('goto', 'Ir al paso ' + n, n - 1);
+  }
+  if (has(/\b(primer paso|al principio|desde el inicio|empieza de nuevo)\b/))
+    return cmd('goto', 'Ir al primer paso', 0);
+  if (has(/\b(ultimo paso|al final)\b/)) return cmd('goto-last', 'Ir al último paso');
+
+  const stars = said.match(/\b(\d+|[a-z]+)\s+estrellas?\b/);
+  if (stars) {
+    const n = voiceNumberValue(stars[1]);
+    if (n != null && n >= 1 && n <= 5) return cmd('rate', n + ' estrellas', n);
+  }
+  if (has(/\b(guardar intento|guardar|guardalo)\b/)) return cmd('save-attempt', 'Guardar intento');
+  if (has(/\b(saltar|omitir)\b/)) return cmd('skip-finish', 'Saltar registro');
+
+  if (has(/\b(marca|marcar|tacha|tachalo|ya lo tengo|hecho)\b/))
+    return cmd('mark-done', 'Marcar como hecho');
+  if (has(/\b(repite|repetir|otra vez|de nuevo|lee|leer|leelo|que dice)\b/))
+    return cmd('repeat', 'Repetir el paso');
+  if (has(/\b(anterior|atras|regresa|vuelve|retrocede|paso anterior)\b/))
+    return cmd('prev', 'Paso anterior');
+  if (has(/\b(siguiente|avanza|avanzar|continua|continuar|adelante|ya esta|listo|vale|ok|dale|vamos)\b/))
+    return cmd('next', 'Siguiente paso');
+  if (has(/\b(empieza|empezar|a cocinar|comienza|comenzar)\b/))
+    return cmd('next', 'Empezar a cocinar');
+  if (has(/\b(terminar|termine|finalizar|finaliza|acabar|acabe)\b/))
+    return cmd('finish', 'Terminar la receta');
+  return null;
 }
 
 /* ================= Modo cocinar ================= */
@@ -2450,6 +2560,9 @@ const Cook = {
   active: false, recipeId: null, step: 0, portions: 4,
   phase: 'mise', miseChecked: new Set(), wakeLock: null,
   recognition: null, listening: false, startedAt: 0,
+  voiceHeard: '', voiceStatus: '', voiceAction: '',
+  voiceClearTimer: null, voiceRestartTimer: null, voiceRestarts: 0,
+  speaking: false, spokenText: '', lastVoiceAt: 0, lastVoiceText: '',
   get recipe() { return recipeById(this.recipeId); },
   steps() {
     const r = this.recipe;
@@ -2589,11 +2702,13 @@ const Cook = {
         '<div class="cook-sub">' + this.portions + ' porciones' +
           (r.tiempoMinutos ? ' · ' + r.tiempoMinutos + ' min en total' : '') + '</div></div>' +
         '<button type="button" class="icon-btn" data-action="cook-read" aria-label="Leer el paso en voz alta">' + Icons.sound + '</button>' +
-        (this.voiceSupported()
-          ? '<button type="button" class="icon-btn" data-action="cook-voice" aria-label="Comandos de voz: siguiente, anterior, repetir" aria-pressed="' + this.listening + '">' + Icons.mic + '</button>'
-          : '') +
+        '<button type="button" class="icon-btn voice-btn' + (this.listening ? ' listening' : '') +
+          '" data-action="cook-voice" aria-label="' +
+          (this.listening ? 'Dejar de escuchar comandos de voz' : 'Escuchar comandos de voz') +
+          '" aria-pressed="' + this.listening + '">' + Icons.mic + '</button>' +
       '</div>' +
       '<div class="cook-progress" aria-hidden="true"><span style="width:' + progress + '%"></span></div>' +
+      this.voiceBarHtml() +
       '<div class="cook-body" id="cookBody">' + body + '</div>' +
       (this.phase !== 'finish'
         ? '<div class="cook-nav">' +
@@ -2688,69 +2803,357 @@ const Cook = {
       Storage.saveDebounced();
     }
   },
-  readStep() {
+  speakText(text) {
     if (!('speechSynthesis' in window)) {
       Toast.show('Tu navegador no soporta lectura por voz', Icons.warn);
-      return;
+      return false;
     }
     speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'es-MX';
+    utter.rate = 0.98;
+    const voice = speechSynthesis.getVoices()
+      .find(v => v.lang && v.lang.toLowerCase().startsWith('es'));
+    if (voice) utter.voice = voice;
+    this.speaking = true;
+    this.spokenText = normalizeText(text);
+    const done = () => {
+      this.speaking = false;
+      setTimeout(() => { this.spokenText = ''; }, 600);
+    };
+    utter.onend = done;
+    utter.onerror = done;
+    speechSynthesis.speak(utter);
+    return true;
+  },
+  readStep() {
     const steps = this.steps();
     const text = this.phase === 'mise'
       ? 'Mise en place. Ten listos los ingredientes para ' + this.portions + ' porciones.'
       : this.phase === 'finish'
         ? 'Listo. Buen provecho.'
         : 'Paso ' + (this.step + 1) + ' de ' + steps.length + '. ' + (steps[this.step] || '');
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = 'es-MX';
-    utter.rate = 0.98;
-    const voice = speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith('es'));
-    if (voice) utter.voice = voice;
-    speechSynthesis.speak(utter);
+    this.speakText(text);
   },
   voiceSupported() {
     return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   },
+  voiceBarHtml() {
+    if (!this.listening && !this.voiceHeard && !this.voiceStatus) return '';
+    const heard = this.voiceHeard
+      ? '<span class="voice-heard">«' + esc(this.voiceHeard) + '»</span>' : '';
+    const action = this.voiceAction
+      ? '<span class="voice-action">' + esc(this.voiceAction) + '</span>' : '';
+    const status = this.voiceStatus
+      ? '<span class="voice-status">' + esc(this.voiceStatus) + '</span>' : '';
+    return '<div class="voice-bar' + (this.listening ? ' listening' : '') +
+      '" id="voiceBar" role="status" aria-live="polite">' +
+      '<span class="voice-dot" aria-hidden="true"></span>' +
+      status + heard + action + '</div>';
+  },
+  setVoiceStatus(status, heard, action, keepMs) {
+    this.voiceStatus = status || '';
+    if (heard != null) this.voiceHeard = heard;
+    this.voiceAction = action || '';
+    const bar = byId('voiceBar');
+    if (bar) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = this.voiceBarHtml();
+      if (tmp.firstChild) bar.replaceWith(tmp.firstChild);
+      else bar.remove();
+    } else if (this.active && (status || heard)) {
+      this.render();
+      return;
+    }
+    clearTimeout(this.voiceClearTimer);
+    if (keepMs) {
+      this.voiceClearTimer = setTimeout(() => {
+        this.voiceHeard = '';
+        this.voiceAction = '';
+        if (this.listening) this.voiceStatus = 'Escuchando… di «ayuda» para ver comandos';
+        else this.voiceStatus = '';
+        const current = byId('voiceBar');
+        if (current) {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = this.voiceBarHtml();
+          if (tmp.firstChild) current.replaceWith(tmp.firstChild);
+          else current.remove();
+        }
+      }, keepMs);
+    }
+  },
+  executeVoiceCommand(command, heard) {
+    const r = this.recipe;
+    const done = label => this.setVoiceStatus('Te escuché:', heard, '→ ' + label, 4200);
+    switch (command.type) {
+      case 'help': done(command.label); this.voiceHelpPanel(); break;
+      case 'stop-listening':
+        this.setVoiceStatus('Te escuché:', heard, '→ Dejé de escuchar', 3200);
+        this.stopListening();
+        setTimeout(() => { if (this.active) this.render(); }, 3400);
+        break;
+      case 'silence':
+        if (window.speechSynthesis) speechSynthesis.cancel();
+        this.speaking = false;
+        done(command.label);
+        break;
+      case 'exit': done(command.label); setTimeout(() => this.exit(false), 350); break;
+      case 'close-panel': {
+        const slot = byId('cookPanelSlot');
+        if (slot) slot.innerHTML = '';
+        done(command.label);
+        break;
+      }
+      case 'next': done(command.label); this.next(); break;
+      case 'prev': done(command.label); this.prev(); break;
+      case 'repeat': done(command.label); this.readStep(); break;
+      case 'finish':
+        done(command.label);
+        if (this.phase === 'mise') this.next();
+        else { this.markStepDone(this.step); this.phase = 'finish'; this.persistSession(); this.render(); }
+        break;
+      case 'goto': done(command.label); this.goto(command.value); break;
+      case 'goto-last': done(command.label); this.goto(this.steps().length - 1); break;
+      case 'where': {
+        const msg = this.phase === 'mise' ? 'Estás en la preparación de ingredientes.'
+          : this.phase === 'finish' ? 'Ya terminaste la receta.'
+          : 'Vas en el paso ' + (this.step + 1) + ' de ' + this.steps().length + '.';
+        done(msg);
+        this.speakText(msg);
+        break;
+      }
+      case 'ingredients': done(command.label); this.ingredientsPanel(); break;
+      case 'all-steps': done(command.label); this.allStepsPanel(); break;
+      case 'mark-done': {
+        if (this.phase === 'mise') {
+          const lines = parseLines(scaledIngredients(r, this.portions))
+            .filter(l => !/:\s*$/.test(l));
+          const nextIdx = lines.findIndex((_, i) => !this.miseChecked.has(i));
+          if (nextIdx >= 0) this.miseChecked.add(nextIdx);
+          this.persistSession();
+          done(nextIdx >= 0 ? 'Ingrediente marcado' : 'Ya tienes todo');
+          this.render();
+        } else if (this.phase === 'step') {
+          this.markStepDone(this.step);
+          done('Paso marcado como hecho');
+          this.render();
+        } else done(command.label);
+        break;
+      }
+      case 'timer-start':
+        done(command.label);
+        Timers.add(r ? r.nombre : 'Temporizador', command.value, this.recipeId);
+        this.render();
+        break;
+      case 'timer-detected': {
+        const detected = this.phase === 'step'
+          ? detectStepTimers(this.steps()[this.step] || '') : [];
+        if (detected.length) {
+          done('Temporizador ' + detected[0].label);
+          Timers.add(r.nombre + ' · paso ' + (this.step + 1), detected[0].seconds, this.recipeId);
+          this.render();
+        } else {
+          this.setVoiceStatus('Te escuché:', heard,
+            '→ Este paso no trae un tiempo; di «temporizador de 10 minutos»', 5000);
+        }
+        break;
+      }
+      case 'timer-pause': {
+        const t = Timers.list.find(x => !x.pausedRemaining);
+        if (t) { Timers.toggle(t.id); done('Temporizador pausado'); }
+        else done('No hay temporizador corriendo');
+        this.render();
+        break;
+      }
+      case 'timer-resume': {
+        const t = Timers.list.find(x => x.pausedRemaining > 0);
+        if (t) { Timers.toggle(t.id); done('Temporizador reanudado'); }
+        else done('No hay temporizador en pausa');
+        this.render();
+        break;
+      }
+      case 'timer-cancel': {
+        const t = Timers.list[Timers.list.length - 1];
+        if (t) { Timers.remove(t.id); done('Temporizador cancelado'); }
+        else done('No hay temporizadores');
+        this.render();
+        break;
+      }
+      case 'timer-remaining': {
+        const msg = Timers.list.length
+          ? Timers.list.map(t => t.name + ': faltan ' + formatTime(Timers.remaining(t))).join('. ')
+          : 'No tienes temporizadores activos.';
+        done(msg);
+        this.speakText(msg);
+        break;
+      }
+      case 'rate': {
+        const btn = document.querySelector('#attemptForm [data-star="' + command.value + '"]');
+        if (btn) { btn.click(); done(command.label); }
+        else done('La calificación es al terminar');
+        break;
+      }
+      case 'save-attempt': {
+        const form = byId('attemptForm');
+        if (form) { done(command.label); form.requestSubmit(); }
+        else done('Nada que guardar todavía');
+        break;
+      }
+      case 'skip-finish':
+        if (this.phase === 'finish') { done(command.label); this.exit(true); }
+        else done(command.label);
+        break;
+      default:
+        this.setVoiceStatus('Te escuché:', heard, '→ No entendí ese comando', 4200);
+    }
+  },
+  voiceHelpPanel() {
+    const rows = [
+      ['Siguiente / Anterior', 'Avanzar o retroceder de paso'],
+      ['Repite / Lee el paso', 'Escuchar el paso otra vez'],
+      ['Ingredientes / Todos los pasos', 'Ver el panel correspondiente'],
+      ['Temporizador de 10 minutos', 'Iniciar un temporizador (acepta números en palabras)'],
+      ['Pausa / Reanuda / Cancela el temporizador', 'Controlar el temporizador'],
+      ['¿Cuánto falta?', 'Escuchar el tiempo restante'],
+      ['Ve al paso tres / Último paso', 'Saltar a un paso'],
+      ['Marca / Ya lo tengo', 'Tachar ingrediente o paso'],
+      ['¿En qué paso voy?', 'Escuchar tu avance'],
+      ['Silencio', 'Dejar de leer en voz alta'],
+      ['Cinco estrellas / Guardar', 'Calificar al terminar'],
+      ['Salir / Deja de escuchar', 'Salir del modo o apagar el micrófono']
+    ];
+    this.showPanel('<h3>Comandos de voz</h3>' +
+      '<p style="color:var(--text-2);margin:0 0 14px">Habla normal, sin gritar. ' +
+      'Arriba verás lo que entendí y qué hice con eso.</p>' +
+      rows.map(([cmd, desc]) =>
+        '<div class="voice-help-row"><strong>«' + esc(cmd) + '»</strong>' +
+        '<span>' + esc(desc) + '</span></div>').join(''));
+  },
   toggleListening() {
-    if (this.listening) { this.stopListening(); this.render(); return; }
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) {
+    if (this.listening) {
+      this.stopListening();
+      this.setVoiceStatus('Micrófono apagado', '', '', 2600);
+      this.render();
+      return;
+    }
+    if (!this.voiceSupported()) {
+      this.setVoiceStatus(
+        'Este navegador no soporta comandos de voz. Prueba en Chrome o Edge.',
+        '', '', 6000);
       Toast.show('Comandos de voz no disponibles en este navegador', Icons.warn);
       return;
     }
+    if (!window.isSecureContext) {
+      this.setVoiceStatus('La voz necesita una conexión segura (HTTPS).', '', '', 6000);
+      return;
+    }
+    this.listening = true;
+    this.voiceRestarts = 0;
+    this.setVoiceStatus('Pidiendo el micrófono…', '', '');
+    this.render();
+    this.startRecognition();
+  },
+  startRecognition() {
+    if (!this.listening || !this.active) return;
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return;
     const rec = new SR();
     rec.lang = 'es-MX';
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
-    rec.onresult = e => {
-      const said = normalizeText(e.results[0][0].transcript);
-      if (/siguiente|avanza|continua/.test(said)) this.next();
-      else if (/anterior|atras|regresa/.test(said)) this.prev();
-      else if (/repite|otra vez|lee/.test(said)) this.readStep();
-      else if (/salir|cerrar|terminar modo/.test(said)) this.exit(false);
-      else Toast.show('No entendí. Di: siguiente, anterior o repetir.', Icons.mic);
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 5;
+    rec.onstart = () => {
+      this.voiceRestarts = 0;
+      this.setVoiceStatus('Escuchando… di «ayuda» para ver comandos', '', '');
+      const btn = document.querySelector('[data-action="cook-voice"]');
+      if (btn) { btn.classList.add('listening'); btn.setAttribute('aria-pressed', 'true'); }
     };
-    rec.onend = () => {
-      if (this.listening && this.active) {
-        try { rec.start(); } catch (e) { this.listening = false; }
+    rec.onspeechstart = () => {
+      if (!this.voiceHeard) this.setVoiceStatus('Te escucho…', '', '');
+    };
+    rec.onresult = e => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const result = e.results[i];
+        const alternatives = Array.from(result).map(a => (a.transcript || '').trim())
+          .filter(Boolean);
+        if (!alternatives.length) continue;
+        if (!result.isFinal) {
+          this.setVoiceStatus('Escuchando…', alternatives[0], '');
+          continue;
+        }
+        const heard = alternatives[0];
+        const now = Date.now();
+        if (heard === this.lastVoiceText && now - this.lastVoiceAt < 1400) continue;
+        this.lastVoiceText = heard;
+        this.lastVoiceAt = now;
+        // No obedecer la propia lectura en voz alta.
+        const heardNorm = normalizeText(heard);
+        if (this.speaking && this.spokenText &&
+            (this.spokenText.includes(heardNorm) || heardNorm.includes(this.spokenText.slice(0, 40)))) {
+          continue;
+        }
+        let command = null;
+        for (const alt of alternatives) {
+          command = parseVoiceCommand(alt);
+          if (command) break;
+        }
+        if (command) {
+          if (this.speaking && command.type !== 'silence' && window.speechSynthesis) {
+            speechSynthesis.cancel();
+            this.speaking = false;
+          }
+          this.executeVoiceCommand(command, heard);
+        } else {
+          this.setVoiceStatus('Te escuché:', heard,
+            '→ No entendí. Di «ayuda» para ver comandos', 5000);
+        }
       }
     };
     rec.onerror = e => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      const messages = {
+        'not-allowed': 'Sin permiso de micrófono no hay comandos de voz. Actívalo en el navegador.',
+        'service-not-allowed': 'El navegador bloqueó el reconocimiento de voz.',
+        'audio-capture': 'No se encontró micrófono.',
+        'network': 'La voz necesita conexión en este navegador; reintentando…',
+        'no-speech': 'No escuché nada; sigue hablando cuando quieras.',
+        'aborted': ''
+      };
+      if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) {
         this.listening = false;
-        Toast.show('Sin permiso de micrófono no hay comandos de voz', Icons.warn);
+        this.setVoiceStatus(messages[e.error], '', '', 7000);
         this.render();
+      } else if (messages[e.error]) {
+        this.setVoiceStatus(messages[e.error], this.voiceHeard, '', 4000);
       }
     };
+    rec.onend = () => {
+      if (this.recognition === rec) this.recognition = null;
+      if (!this.listening || !this.active) return;
+      // Chrome corta la escucha sola cada cierto tiempo: reanudar con pausa
+      // creciente para no entrar en un bucle de reinicios.
+      this.voiceRestarts++;
+      const delay = Math.min(350 * this.voiceRestarts, 3000);
+      clearTimeout(this.voiceRestartTimer);
+      this.voiceRestartTimer = setTimeout(() => this.startRecognition(), delay);
+    };
     this.recognition = rec;
-    this.listening = true;
-    try { rec.start(); Toast.show('Escuchando: di «siguiente», «anterior» o «repetir»', Icons.mic); }
-    catch (e) { this.listening = false; }
-    this.render();
+    try { rec.start(); }
+    catch (e) {
+      this.recognition = null;
+      clearTimeout(this.voiceRestartTimer);
+      this.voiceRestartTimer = setTimeout(() => this.startRecognition(), 600);
+    }
   },
   stopListening() {
     this.listening = false;
+    clearTimeout(this.voiceRestartTimer);
     if (this.recognition) {
-      try { this.recognition.onend = null; this.recognition.stop(); } catch (e) {}
+      try {
+        this.recognition.onend = null;
+        this.recognition.onresult = null;
+        this.recognition.onerror = null;
+        this.recognition.stop();
+      } catch (e) {}
       this.recognition = null;
     }
   },
@@ -3488,7 +3891,7 @@ function setupPWA() {
 
 /* ================= Arranque ================= */
 async function init() {
-  applyTheme(lsGet(CONFIG.STORAGE_KEYS.theme) || 'dark');
+  applyTheme(lsGet(CONFIG.STORAGE_KEYS.theme) || 'light');
   if (window.matchMedia) {
     const mq = window.matchMedia('(prefers-color-scheme: light)');
     const onSystemTheme = () => {
@@ -3540,7 +3943,7 @@ async function init() {
 window.App = {
   state: State, storage: Storage, dataIO: DataIO, timers: Timers, cook: Cook,
   scaleIngredientsText, parseQuantity, formatQty, detectStepTimers,
-  parseShoppingLine, formatShoppingLine, mergeShoppingLine,
+  parseShoppingLine, formatShoppingLine, mergeShoppingLine, parseVoiceCommand,
   addIngredientsToShopping, parseRoute, routeHash, recipeCardHtml,
   goView, openRecipe, version: CONFIG.APP_VERSION, backupVersion: CONFIG.VERSION
 };

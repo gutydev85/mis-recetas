@@ -1,5 +1,5 @@
 {
-  "background_color": "#171008",
+  "background_color": "#f7e3c8",
   "categories": [
     "food",
     "productivity"
@@ -86,7 +86,7 @@
     }
   ],
   "start_url": "./",
-  "theme_color": "#171008",
+  "theme_color": "#f7e3c8",
   "dir": "ltr",
   "display_override": [
     "standalone",
