@@ -1,4 +1,4 @@
-/* Mi Recetario v7.2.3 — tarjetas corregidas, historial, borrador
+/* Mi Recetario v7.2.4 — tarjetas corregidas, historial, borrador
    persistente y compras que se suman. Antes: rework completo (dashboard, plan semanal, compras
    global, conversor, estadísticas y modo cocinar inmersivo).
    El formato de respaldo sigue siendo 5.4 y los datos guardados por las
@@ -10,7 +10,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.2.3',
+  APP_VERSION: '7.2.4',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -3066,11 +3066,11 @@ const Cook = {
     if (SR && typeof SR.available === 'function') {
       const langs = [];
       if (/^es/i.test(navigator.language || '')) langs.push(navigator.language);
-      ['es-MX', 'es-419', 'es-ES', 'es'].forEach(l => { if (!langs.includes(l)) langs.push(l); });
+      ['es-ES', 'es-MX', 'es-419', 'es'].forEach(l => { if (!langs.includes(l)) langs.push(l); });
       for (const lang of langs) {
         if (!this.listening || !this.active) return;
         try {
-          const opts = { langs: [lang], processLocally: true };
+          const opts = { langs: [lang], processLocally: true, quality: 'command' };
           let status = await SR.available(opts);
           if (status === 'downloadable' || status === 'downloading') {
             this.setVoiceStatus('Descargando el paquete de voz en español…', '', '');
@@ -3088,6 +3088,8 @@ const Cook = {
     if (!this.listening || !this.active) return;
     if (this.voiceLocal)
       this.setVoiceStatus('Escuchando en tu dispositivo… di «ayuda»', '', '');
+    else if (SR && typeof SR.available === 'function')
+      this.setVoiceStatus('Voz en el dispositivo no disponible; probando en línea…', '', '');
     this.startRecognition();
   },
   startRecognition() {
@@ -3098,6 +3100,8 @@ const Cook = {
     rec.lang = this.voiceLang ||
       (/^es/i.test(navigator.language || '') ? navigator.language : 'es-MX');
     if ('processLocally' in rec) rec.processLocally = !!this.voiceLocal;
+    try { rec.options = { langs: [rec.lang], processLocally: !!this.voiceLocal, quality: 'command' }; }
+    catch (e) {}
     // Sesiones cortas que se relanzan: con continuous=true Chrome devuelve
     // error «network» en bucle en muchos equipos aunque haya internet.
     rec.continuous = false;

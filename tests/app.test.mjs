@@ -62,7 +62,7 @@ const App = loadApp();
 const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 
 test('versión de la app', () => {
-  assert.equal(App.version, '7.2.3');
+  assert.equal(App.version, '7.2.4');
   assert.equal(App.backupVersion, 5.4);
 });
 
