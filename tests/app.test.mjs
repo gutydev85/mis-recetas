@@ -62,7 +62,7 @@ const App = loadApp();
 const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 
 test('versión de la app', () => {
-  assert.equal(App.version, '7.3.2');
+  assert.equal(App.version, '7.4.0');
   assert.equal(App.backupVersion, 5.4);
 });
 
@@ -249,4 +249,91 @@ test('voz: la lectura en voz alta pausa el micrófono para no escucharse', () =>
   assert.match(src, /pauseRecognitionForSpeech\(\)/);
   assert.match(src, /voiceEchoUntil = Date\.now\(\) \+ 900/);
   assert.match(src, /if \(!this\.listening \|\| !this\.active \|\| this\.speaking\) return;/);
+});
+
+test('recordatorio de respaldo: 30 días, posponer y sin recetas', () => {
+  const now = Date.parse('2026-12-27T12:00:00Z');
+  const daysAgo = d => new Date(now - d * 86400000).toISOString();
+  assert.equal(App.backupReminderDue(0, null, null, now), false);
+  assert.equal(App.backupReminderDue(3, null, null, now), true);
+  assert.equal(App.backupReminderDue(3, daysAgo(29), null, now), false);
+  assert.equal(App.backupReminderDue(3, daysAgo(30), null, now), true);
+  assert.equal(App.backupReminderDue(3, daysAgo(60), now + 86400000, now), false);
+  assert.equal(App.backupReminderDue(3, daysAgo(60), now - 1, now), true);
+});
+
+test('papelera: purga a los 30 días y restaurar intacta', () => {
+  const now = Date.parse('2026-12-27T12:00:00Z');
+  const entry = (id, days) => ({
+    recipe: { id, nombre: 'Receta ' + id, ingredientes: '1 huevo', pasos: 'Cocina' },
+    deletedAt: new Date(now - days * 86400000).toISOString()
+  });
+  const trash = [entry('a', 1), entry('b', 31), entry('c', 30), { recipe: null, deletedAt: 'x' }];
+  eq(App.purgeTrash(trash, now).map(e => e.recipe.id), ['a', 'c']);
+  const restored = App.restoreTrashEntry(trash, 'a', []);
+  assert.equal(restored.recipe.nombre, 'Receta a');
+  assert.equal(restored.recipe.ingredientes, '1 huevo');
+  assert.equal(restored.trash.length, 3);
+  assert.equal(App.restoreTrashEntry(trash, 'no-existe', []), null);
+  const clash = App.restoreTrashEntry(trash, 'a', ['a']);
+  assert.equal(clash.recipe.id, 'a-restaurada');
+});
+
+test('¿qué puedo cocinar con…?: coincidencias sin acentos y orden', () => {
+  eq(App.parsePantryInput('Pollo, limón, ajo, pollo'), ['pollo', 'limon', 'ajo']);
+  const recipes = [
+    { id: '1', nombre: 'Sopa', ingredientes: '1 l de agua\nsal' },
+    { id: '2', nombre: 'Pollo al limón', ingredientes: '500 g de pollo\n2 limones\n1 diente de ajo' },
+    { id: '3', nombre: 'Arroz', ingredientes: '200 g de arroz\n1 diente de ajo' }
+  ];
+  assert.equal(App.pantryMatchCount(recipes[1], ['pollo', 'limon', 'ajo']), 3);
+  const ranked = App.rankByPantry(recipes, 'pollo, limón, ajo');
+  eq(ranked.map(x => x.recipe.id), ['2', '3']);
+  eq(ranked.map(x => x.matches), [3, 1]);
+  eq(App.rankByPantry(recipes, '').map(x => x.recipe.id), ['1', '2', '3']);
+});
+
+test('compras por pasillo: clasificación y grupos en orden', () => {
+  assert.equal(App.aisleFor('2 limones'), 'Frutas y verduras');
+  assert.equal(App.aisleFor('500 g de pollo'), 'Carnes y pescados');
+  assert.equal(App.aisleFor('1 litro de leche'), 'Lácteos y huevos');
+  assert.equal(App.aisleFor('6 huevos'), 'Lácteos y huevos');
+  assert.equal(App.aisleFor('1 pan baguette'), 'Panadería');
+  assert.equal(App.aisleFor('200 g de harina'), 'Despensa');
+  assert.equal(App.aisleFor('1 helado de vainilla'), 'Congelados');
+  assert.equal(App.aisleFor('velas de cumpleaños'), 'Otros');
+  const groups = App.groupShoppingByAisle([
+    { texto: '200 g de harina' }, { texto: '2 limones' },
+    { texto: '1 cebolla' }, { texto: '500 g de pollo' }
+  ]);
+  eq(groups.map(g => g.aisle),
+    ['Frutas y verduras', 'Carnes y pescados', 'Despensa']);
+  eq(groups[0].items.map(i => i.texto), ['2 limones', '1 cebolla']);
+});
+
+test('repetir plan: semana ISO anterior desde el historial', () => {
+  assert.equal(App.isoWeekKey(new Date(2026, 11, 27)), '2026-W52');
+  const plan = { lunes: [{ recipeId: 'r1', porciones: 2 }], martes: [] };
+  const history = { '2026-W51': plan };
+  const prev = App.previousWeekPlan(history, new Date(2026, 11, 27));
+  eq(prev.lunes, [{ recipeId: 'r1', porciones: 2 }]);
+  prev.lunes[0].porciones = 9;
+  assert.equal(history['2026-W51'].lunes[0].porciones, 2);
+  assert.equal(App.previousWeekPlan({}, new Date(2026, 11, 27)), null);
+  assert.equal(App.previousWeekPlan({ '2026-W51': { lunes: [] } },
+    new Date(2026, 11, 27)), null);
+});
+
+test('nube opcional: apagada por defecto y solo en Ajustes', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.equal(App.cloud.configured(), false);
+  assert.equal(App.cloud.signedIn(), false);
+  assert.match(src, /Nube \(opcional\)/);
+  assert.match(src, /drive\.appdata/);
+  assert.match(src, /appDataFolder/);
+  assert.match(src, /mi-recetario-backup\.json/);
+  // El script de Google solo se carga al iniciar sesión, nunca al abrir.
+  assert.equal((src.match(/accounts\.google\.com\/gsi\/client/g) || []).length, 1);
+  assert.doesNotMatch(src, /localStorage\.setItem\([^)]*token/i);
+  assert.match(src, /Falta configurarla/);
 });

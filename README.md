@@ -1,8 +1,8 @@
-# Mi Recetario v7.3.2
+# Mi Recetario v7.4.0
 
 ✦ **Hecho con IA · Muse** — esta app fue construida con ayuda de inteligencia artificial (Muse).
 
-Tu recetario personal en el navegador: guarda tus recetas, ajusta las porciones con fracciones exactas, planifica la semana, arma la lista de compras y cocina paso a paso con temporizadores y voz. Funciona **sin conexión**, **sin cuentas** y **sin servidores**: todo vive en tu dispositivo.
+Tu recetario personal en el navegador: guarda tus recetas, ajusta las porciones con fracciones exactas, planifica la semana, arma la lista de compras y cocina paso a paso con temporizadores y voz. Funciona **sin conexión** y **local por defecto**: todo vive en tu dispositivo, con una **nube opcional** en tu propio Google Drive si tú la activas en Ajustes.
 
 > La primera instalación viene vacía (solo las categorías Desayunos, Comidas y Postres). Si ya tienes un respaldo JSON de una versión anterior, impórtalo desde **Ajustes → Importar respaldo** y recuperas todo.
 
@@ -18,12 +18,19 @@ Tu recetario personal en el navegador: guarda tus recetas, ajusta las porciones 
 - **Intentos**: registra cómo te quedó cada receta, con foto, calificación y notas; el promedio aparece en la tarjeta.
 - **Diario** de notas de cocina, **conversor** (°C ⇄ °F, tazas ⇄ gramos por ingrediente, cucharadas ⇄ ml, gramos ⇄ onzas) y **estadísticas**.
 - **Apariencia**: identidad de la foca chef del icono (durazno, crema, cacao y rosa del tazón), tema claro, oscuro o del sistema, tamaño de texto ajustable y tu nombre para el saludo del inicio («Buenas tardes, Nombre, ¿qué cocinamos hoy?»).
+- **Papelera de 30 días**: borrar una receta la manda a la papelera (Ajustes → Papelera) con deshacer inmediato; puedes restaurarla intacta o borrarla definitivo. Pasados 30 días se elimina sola, y la papelera viaja en tu respaldo.
+- **Recordatorio de respaldo**: si tienes recetas y nunca exportaste o pasaron 30 días, el inicio te lo recuerda con botón para exportar o posponerlo una semana.
+- **«¿Qué puedo cocinar con…?»**: en Recetas escribes los ingredientes que tienes (pollo, limón, ajo) y la app ordena tus recetas por cuántos de esos usan, sin importar acentos.
+- **Compras por pasillo**: la lista se agrupa sola en frutas y verduras, carnes y pescados, lácteos y huevos, panadería, despensa, congelados y otros; compartir también va agrupado.
+- **Repetir la semana anterior**: el planificador guarda cada semana y con un botón copias la anterior a la actual, lista para generar su compra.
+- **Nube opcional (Google Drive)**: solo aparece en Ajustes y viene apagada. Si pegas tu Client ID de Google e inicias sesión, tu respaldo se guarda en la carpeta privada `appDataFolder` de **tu** Drive para sincronizar celular y computadora, con confirmación antes de bajar o de reemplazar una copia más nueva. Sin activarla no se carga nada de Google y todo sigue local; tu sesión nunca se guarda en el dispositivo.
 - **PWA instalable**: se añade a la pantalla de inicio, funciona offline y avisa cuando hay una versión nueva (solo actualiza si tú aceptas).
 - **Navegación de verdad**: el botón atrás del celular vuelve a la vista anterior, recargar conserva dónde estabas y cada receta tiene su enlace (`#/receta/…`). Las tarjetas se ven compactas en celular (dos por fila) y en computadora, y toda la tarjeta es tocable.
 
-## Privacidad: tus datos no salen de aquí
+## Privacidad: tus datos no salen de aquí (salvo que tú actives la nube)
 
-- No hay cuentas, ni nube, ni anuncios, ni analíticas. Las recetas, fotos, intentos y notas se guardan en el navegador de tu dispositivo (IndexedDB) o, si lo activas en computadora, en una carpeta que tú elijas.
+- Sin anuncios ni analíticas. Las recetas, fotos, intentos y notas se guardan en el navegador de tu dispositivo (IndexedDB) o, si lo activas en computadora, en una carpeta que tú elijas.
+- La nube es **opcional y apagada por defecto**: solo existe en Ajustes → «Nube (opcional)». Si la activas con tu Client ID e inicias sesión, el respaldo (formato 5.4, con papelera e historial de plan en `extras`) se sube a la carpeta privada `appDataFolder` de tu propio Google Drive. El token de sesión vive solo en memoria y se pierde al cerrar la app; nunca se guarda en el dispositivo.
 - Este repositorio es público y **no contiene datos personales de nadie**: el código viene sin recetas. Tu respaldo se importa manualmente en tu dispositivo.
 - La única conexión externa es la descarga de las tipografías de Google Fonts la primera vez (después quedan en caché para uso offline). Si un respaldo trae fotos enlazadas por HTTPS, esas imágenes se cargan de su servidor sin enviar tu dirección de la app (referrer desactivado).
 
@@ -35,7 +42,7 @@ En **Ajustes → Tus datos**:
 - **Importar respaldo** valida el archivo antes de tocar nada: si algo está dañado, tus datos quedan como estaban. Si el respaldo no trae intentos o diario, los tuyos se conservan.
 - Actualizar desde la v5.4 o la v6.0 **no pierde datos**: la app reconoce el almacenamiento de las versiones anteriores (localStorage e IndexedDB) y lo migra solo.
 
-Consejo: exporta un respaldo de vez en cuando. Si cambias de teléfono, importa ese archivo y listo.
+Consejo: exporta un respaldo de vez en cuando (la app te lo recuerda cada 30 días) o activa la nube opcional en Ajustes. Si cambias de teléfono, importa ese archivo y listo.
 
 ## Cómo se usa
 
@@ -60,4 +67,4 @@ npm run check
 
 ---
 
-✦ Hecho con IA · Muse · Mi Recetario v7.3.2
+✦ Hecho con IA · Muse · Mi Recetario v7.4.0

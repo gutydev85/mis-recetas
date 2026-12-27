@@ -1,4 +1,4 @@
-/* Mi Recetario v7.3.2 — identidad de la foca chef del icono:
+/* Mi Recetario v7.4.0 — identidad de la foca chef del icono:
    durazno y crema, cacao, rosa del tazón y gris foca. Sin frameworks. */
 :root{
   --font-scale:1;
@@ -635,3 +635,11 @@ html[data-theme="dark"] .voice-action{color:var(--accent-2)}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+
+/* v7.4: recordatorio de respaldo, despensa y compras por pasillo */
+.backup-reminder{margin-top:18px}
+.pantry-box{margin-bottom:18px}
+.pantry-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.pantry-row .input{flex:1;min-width:200px}
+.pantry-box .hint{color:var(--text-3);font-size:.88rem;margin-top:8px;line-height:1.45}
+.shop-origin{display:block;color:var(--text-3);font-size:.82rem;margin-top:2px}

@@ -1,16 +1,18 @@
-/* Mi Recetario v7.3.2 — tarjetas corregidas, historial, borrador
+/* Mi Recetario v7.4.0 — papelera, compras por pasillo, plan que se
+   repite y nube opcional en Google Drive. Antes: tarjetas corregidas, historial, borrador
    persistente y compras que se suman. Antes: rework completo (dashboard, plan semanal, compras
    global, conversor, estadísticas y modo cocinar inmersivo).
    El formato de respaldo sigue siendo 5.4 y los datos guardados por las
    versiones anteriores (localStorage mr_* / IndexedDB mi-recetario-db /
    carpeta del dispositivo) se conservan y migran sin pérdida.
-   Sin frameworks, sin cuentas: todo vive en este dispositivo. */
+   Sin frameworks y local por defecto: la nube es opcional y solo vive
+   en Ajustes; sin activarla, todo sigue en este dispositivo. */
 'use strict';
 
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.3.2',
+  APP_VERSION: '7.4.0',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -20,7 +22,8 @@ const CONFIG = {
     portions: 'mr_portions', extras: 'mr_extras', theme: 'mr_theme',
     fontScale: 'mr_font_scale', activeTimers: 'mr_active_timers',
     editorDraft: 'mr_editor_draft', voiceEnabled: 'mr_voice_enabled',
-    voiceMode: 'mr_voice_mode'
+    voiceMode: 'mr_voice_mode', backupSnooze: 'mr_backup_snooze_until',
+    cloudClientId: 'mr_cloud_client_id', cloudLastSync: 'mr_cloud_last_sync'
   },
   MAX_PHOTO_MB: 8, MAX_VIDEO_MB: 20,
   PHOTO_MAX_WIDTH: 1024, PHOTO_MAX_HEIGHT: 1024, PHOTO_QUALITY: 0.72
@@ -198,11 +201,115 @@ function detectStepTimers(text) {
   return out.slice(0, 3);
 }
 
+
+/* ================= Utilidades v7.4 (lógica pura, probada) ================= */
+const DAY_MS = 86400000;
+function backupReminderDue(recipeCount, lastExportIso, snoozeUntil, now) {
+  now = now || Date.now();
+  if (!recipeCount) return false;
+  if (snoozeUntil && Number(snoozeUntil) > now) return false;
+  const last = lastExportIso ? Date.parse(lastExportIso) : NaN;
+  return isNaN(last) || now - last >= 30 * DAY_MS;
+}
+function purgeTrash(trash, now) {
+  now = now || Date.now();
+  return (Array.isArray(trash) ? trash : []).filter(e =>
+    e && e.recipe && typeof e.recipe === 'object' &&
+    Number.isFinite(Date.parse(e.deletedAt)) &&
+    now - Date.parse(e.deletedAt) <= 30 * DAY_MS);
+}
+function restoreTrashEntry(trash, recipeId, existingIds) {
+  const list = Array.isArray(trash) ? trash : [];
+  const idx = list.findIndex(e => e && e.recipe && e.recipe.id === recipeId);
+  if (idx < 0) return null;
+  const recipe = clone(list[idx].recipe);
+  if ((existingIds || []).includes(recipe.id)) recipe.id = recipe.id + '-restaurada';
+  return { recipe, trash: list.filter((_, i) => i !== idx) };
+}
+function parsePantryInput(text) {
+  const seen = new Set();
+  return String(text || '').split(',').map(t => normalizeText(t).trim())
+    .filter(t => t && !seen.has(t) && seen.add(t));
+}
+function pantryMatchCount(recipe, terms) {
+  const hay = normalizeText(recipe && recipe.ingredientes);
+  return (terms || []).filter(t => t && hay.includes(t)).length;
+}
+function rankByPantry(recipes, input) {
+  const terms = Array.isArray(input) ? input : parsePantryInput(input);
+  if (!terms.length) return (recipes || []).map(recipe => ({ recipe, matches: 0 }));
+  return (recipes || []).map(recipe => ({ recipe, matches: pantryMatchCount(recipe, terms) }))
+    .filter(x => x.matches > 0)
+    .sort((a, b) => b.matches - a.matches);
+}
+const AISLES = [
+  ['Congelados', ['congelad', 'helado', 'hielo', 'paleta']],
+  ['Carnes y pescados', ['pollo', 'res', 'cerdo', 'puerco', 'carne', 'pescado', 'camaron',
+    'atun', 'salmon', 'chorizo', 'jamon', 'tocino', 'salchicha', 'molida', 'bistec',
+    'chuleta', 'costilla', 'pavo', 'marisco', 'pulpo', 'calamar', 'sardina']],
+  ['Lácteos y huevos', ['leche', 'queso', 'huevo', 'mantequilla', 'crema', 'yogur',
+    'yogurt', 'nata', 'requeson', 'jocoque', 'margarina']],
+  ['Panadería', ['pan', 'bolillo', 'baguette', 'tortilla', 'croissant', 'concha',
+    'muffin', 'bagel', 'telera', 'pita']],
+  ['Frutas y verduras', ['jitomate', 'tomate', 'cebolla', 'ajo', 'papa', 'zanahoria',
+    'limon', 'aguacate', 'lechuga', 'pepino', 'chile', 'pimiento', 'calabaza',
+    'platano', 'manzana', 'naranja', 'fresa', 'mango', 'pina', 'pera', 'uva',
+    'cilantro', 'perejil', 'apio', 'brocoli', 'coliflor', 'espinaca', 'elote',
+    'champinon', 'hongo', 'jengibre', 'cebollin', 'rabano', 'betabel', 'camote',
+    'durazno', 'sandia', 'melon', 'papaya', 'guayaba', 'nopal', 'verdura', 'fruta']],
+  ['Despensa', ['harina', 'azucar', 'arroz', 'aceite', 'sal', 'pasta', 'frijol',
+    'lenteja', 'garbanzo', 'cafe', 'cacao', 'chocolate', 'vinagre', 'salsa',
+    'mayonesa', 'mostaza', 'miel', 'avena', 'cereal', 'galleta', 'especia',
+    'comino', 'oregano', 'canela', 'pimienta', 'vainilla', 'levadura', 'maizena',
+    'fecula', 'nuez', 'almendra', 'cacahuate', 'semilla', 'quinoa', 'cuscus',
+    'caldo', 'consome', 'pure de tomate', 'lata']]
+];
+const AISLE_ORDER = ['Frutas y verduras', 'Carnes y pescados', 'Lácteos y huevos',
+  'Panadería', 'Despensa', 'Congelados', 'Otros'];
+function aisleFor(text) {
+  const hay = ' ' + normalizeText(text).replace(/[^a-z0-9 ]+/g, ' ') + ' ';
+  for (const [aisle, words] of AISLES) {
+    if (words.some(w => hay.includes(w))) return aisle;
+  }
+  return 'Otros';
+}
+function groupShoppingByAisle(items) {
+  const groups = new Map(AISLE_ORDER.map(a => [a, []]));
+  (items || []).forEach(item => groups.get(aisleFor(item && item.texto)).push(item));
+  return AISLE_ORDER.filter(a => groups.get(a).length)
+    .map(aisle => ({ aisle, items: groups.get(aisle) }));
+}
+function isoWeekKey(date) {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const week = Math.ceil((((d - yearStart) / DAY_MS) + 1) / 7);
+  return d.getUTCFullYear() + '-W' + String(week).padStart(2, '0');
+}
+function planHasEntries(plan) {
+  return !!plan && DAYS.some(([d]) => Array.isArray(plan[d]) && plan[d].length);
+}
+function previousWeekPlan(planHistory, now) {
+  if (!planHistory || typeof planHistory !== 'object') return null;
+  const prev = new Date(now || Date.now());
+  prev.setDate(prev.getDate() - 7);
+  const plan = planHistory[isoWeekKey(prev)];
+  return planHasEntries(plan) ? clone(plan) : null;
+}
+function recordPlanSnapshot() {
+  if (!isPlainObject(State.extras.planHistory)) State.extras.planHistory = {};
+  State.extras.planHistory[isoWeekKey(new Date())] = clone(State.extras.plan);
+  const keys = Object.keys(State.extras.planHistory).sort();
+  while (keys.length > 12) delete State.extras.planHistory[keys.shift()];
+}
+
 /* ================= Estado ================= */
 function defaultExtras() {
   return {
     plan: {}, shopping: [], recent: [], checkedIngredients: {},
-    cookSession: null, viewMode: 'grid', theme: null, fontScale: 1, userName: ''
+    cookSession: null, viewMode: 'grid', theme: null, fontScale: 1, userName: '',
+    trash: [], planHistory: {}
   };
 }
 const isPlainObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -221,7 +328,7 @@ const State = {
   categories: [], recipes: [], attempts: [], notes: [],
   extras: defaultExtras(),
   view: 'home', currentRecipeId: null,
-  search: '', filterCat: 'all', filterFav: false, filterFast: false,
+  search: '', pantry: '', filterCat: 'all', filterFav: false, filterFast: false,
   filterPhoto: false, filterTag: '', sortMode: 'original',
   portionsMap: {}, editingRecipeId: null, editingCategoryId: null,
   editingNoteId: null, deferredPrompt: null, backend: 'local',
@@ -704,6 +811,20 @@ const Storage = {
         startedAt: Number.isFinite(cs.startedAt) && cs.startedAt > 0 ? cs.startedAt : Date.now()
       };
     }
+    ex.trash = purgeTrash(ex.trash).map(e => ({
+      recipe: e.recipe, deletedAt: new Date(e.deletedAt).toISOString()
+    }));
+    if (!isPlainObject(ex.planHistory)) ex.planHistory = {};
+    Object.keys(ex.planHistory).forEach(week => {
+      const plan = ex.planHistory[week];
+      if (!isPlainObject(plan)) { delete ex.planHistory[week]; return; }
+      DAYS.forEach(([d]) => {
+        plan[d] = (Array.isArray(plan[d]) ? plan[d] : [])
+          .filter(e => e && recipeIds.has(e.recipeId))
+          .map(e => ({ recipeId: e.recipeId, porciones: Math.max(1, parseInt(e.porciones, 10) || 1) }));
+      });
+      if (!planHasEntries(plan)) delete ex.planHistory[week];
+    });
     if (ex.viewMode !== 'list') ex.viewMode = 'grid';
     if (!['dark', 'light', 'system'].includes(ex.theme)) ex.theme = null;
     ex.fontScale = Number.isFinite(ex.fontScale)
@@ -1207,7 +1328,7 @@ function badgesHtml(recipe) {
     h += '<span class="badge">' + Icons.tag + esc(t) + '</span>');
   return h;
 }
-function recipeCardHtml(recipe, preview) {
+function recipeCardHtml(recipe, preview, matchCount) {
   /* Tarjeta como artículo con enlace estirado: toda la superficie abre la
      receta y el corazón es un botón hermano (nunca anidado), así ningún
      elemento interno se roba el clic. */
@@ -1227,7 +1348,10 @@ function recipeCardHtml(recipe, preview) {
       : ' data-action="open-recipe" data-id="' + esc(recipe.id) + '"') + '>' +
     '<div class="thumb">' + mediaHtml(recipe) + '</div>' +
     '<div class="body"><h3>' + title + '</h3>' +
-    '<div class="badges">' + badgesHtml(recipe) + '</div></div>' + fav + '</article>';
+    '<div class="badges">' + badgesHtml(recipe) +
+    (matchCount ? '<span class="badge accent">' + matchCount +
+      (matchCount === 1 ? ' ingrediente tuyo' : ' ingredientes tuyos') + '</span>' : '') +
+    '</div></div>' + fav + '</article>';
 }
 function touchRecent(id) {
   State.extras.recent = [id, ...State.extras.recent.filter(x => x !== id)].slice(0, 12);
@@ -1265,7 +1389,13 @@ function filteredRecipes() {
     }
   };
   if (by[State.sortMode]) list = list.slice().sort(by[State.sortMode]);
+  const pantryTerms = parsePantryInput(State.pantry);
+  if (pantryTerms.length)
+    list = rankByPantry(list, pantryTerms).map(x => x.recipe);
   return list;
+}
+function pantryMatches(recipe) {
+  return pantryMatchCount(recipe, parsePantryInput(State.pantry));
 }
 
 /* ================= Navegación ================= */
@@ -1443,6 +1573,18 @@ function viewHome() {
       '</div></div><div class="hero-media"><img class="hero-seal" src="icon-512.png" alt="La foca chef de Mi Recetario"></div></section>';
   }
   h += searchBoxHtml('Busca por nombre, ingrediente o categoría…');
+  if (backupReminderDue(recipes.length, lsGet(CONFIG.STORAGE_KEYS.lastExport),
+      lsGet(CONFIG.STORAGE_KEYS.backupSnooze))) {
+    const lastExport = lsGet(CONFIG.STORAGE_KEYS.lastExport);
+    h += '<div class="continue-banner backup-reminder" role="status"><div class="grow">' +
+      '<div class="t">Hora de respaldar tus recetas</div>' +
+      '<div class="d">' + (lastExport
+        ? 'Tu último respaldo fue el ' + fmtDate(lastExport) + '.'
+        : 'Todavía no exportas un respaldo.') +
+      ' Tus recetas viven en este dispositivo; un respaldo te protege si lo pierdes o cambias de teléfono.</div></div>' +
+      '<button type="button" class="btn btn-primary" data-action="export">' + Icons.download + ' Exportar</button>' +
+      '<button type="button" class="btn btn-ghost" data-action="backup-snooze">Ahora no</button></div>';
+  }
   if (sessionRecipe) {
     h += '<div class="continue-banner"><div class="grow">' +
       '<div class="t">Seguías cocinando: ' + esc(sessionRecipe.nombre) + '</div>' +
@@ -1519,6 +1661,12 @@ function viewRecipes() {
     '<p class="page-sub">' + list.length + ' de ' + State.recipes.length + ' recetas</p></div>' +
     '<button type="button" class="btn btn-primary" data-action="new-recipe">' + Icons.plus + ' Nueva receta</button></div>';
   h += searchBoxHtml('Busca por nombre, ingrediente, categoría o etiqueta…');
+  h += '<div class="pantry-box card pad"><label for="pantryInput"><strong>¿Qué puedo cocinar con…?</strong></label>' +
+    '<div class="pantry-row"><input id="pantryInput" class="input" type="text" autocomplete="off" ' +
+    'placeholder="pollo, limón, ajo" value="' + esc(State.pantry) + '" ' +
+    'aria-label="Ingredientes que tienes, separados por comas">' +
+    (State.pantry ? '<button type="button" class="btn btn-soft" data-action="clear-pantry">Limpiar</button>' : '') +
+    '</div><div class="hint">Escribe lo que tienes, separado por comas. Ordeno tus recetas por cuántos de esos ingredientes usan.</div></div>';
   h += '<div class="chip-row" role="group" aria-label="Filtros">' +
     chipHtml('filter-cat', 'all', 'Todas', State.filterCat === 'all') +
     chipHtml('filter-cat', 'fav', 'Favoritas', State.filterCat === 'fav') +
@@ -1546,15 +1694,25 @@ function viewRecipes() {
       '<button type="button" class="btn btn-soft" data-action="import">Importar respaldo</button>');
   } else if (!list.length) {
     h += emptyState(Icons.search, 'Nada con esos filtros',
-      'Prueba quitando algún filtro o buscando con otra palabra.',
+      State.pantry
+        ? 'Ninguna receta usa esos ingredientes. Prueba con otros o limpia el campo.'
+        : 'Prueba quitando algún filtro o buscando con otra palabra.',
       '<button type="button" class="btn btn-soft" data-action="clear-filters">Limpiar filtros</button>');
   } else {
     h += '<div class="recipe-grid' + (State.extras.viewMode === 'list' ? ' list' : '') + '">' +
-      list.map(r => recipeCardHtml(r)).join('') + '</div>';
+      list.map(r => recipeCardHtml(r, false, State.pantry ? pantryMatches(r) : 0)).join('') + '</div>';
   }
   h += '<button type="button" class="fab" data-action="new-recipe" aria-label="Nueva receta">+</button></div>';
   setTimeout(() => {
     bindSearch();
+    const pantry = byId('pantryInput');
+    if (pantry) pantry.addEventListener('input', debounce(() => {
+      State.pantry = pantry.value;
+      const pos = pantry.selectionStart;
+      render();
+      const again = byId('pantryInput');
+      if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (e) {} }
+    }, 300));
     const sel = byId('sortSelect');
     if (sel) sel.addEventListener('change', () => {
       State.sortMode = sel.value;
@@ -2007,8 +2165,7 @@ function parsePastedRecipe(text) {
 function viewShopping() {
   const items = State.extras.shopping;
   const pending = items.filter(i => !i.checked).length;
-  const groups = {};
-  items.forEach(i => { (groups[i.origen || 'Manual'] = groups[i.origen || 'Manual'] || []).push(i); });
+  const groups = groupShoppingByAisle(items);
   let h = '<div class="view"><div class="page-head"><div class="grow">' +
     '<span class="eyebrow">Para el súper</span><h1 class="page-title">Lista de compras</h1>' +
     '<p class="page-sub">' + pending + ' por comprar · ' + (items.length - pending) + ' ya en la canasta</p></div>' +
@@ -2023,13 +2180,15 @@ function viewShopping() {
       '<button type="button" class="btn btn-primary" data-action="nav" data-view="recipes">Ver recetas</button> ' +
       '<button type="button" class="btn btn-soft" data-action="nav" data-view="planner">Plan semanal</button>');
   } else {
-    Object.keys(groups).forEach(origin => {
-      h += '<section class="shop-group"><h3>' + esc(origin) + '</h3>' +
-        groups[origin].map(i =>
+    groups.forEach(({ aisle, items: aisleItems }) => {
+      h += '<section class="shop-group"><h3>' + esc(aisle) + '</h3>' +
+        aisleItems.map(i =>
           '<div class="shop-item' + (i.checked ? ' done' : '') + '">' +
           '<input type="checkbox" data-shop-check="' + esc(i.id) + '"' + (i.checked ? ' checked' : '') +
           ' aria-label="Marcar ' + esc(i.texto) + '">' +
-          '<span class="grow">' + esc(i.texto) + '</span>' +
+          '<span class="grow">' + esc(i.texto) +
+          (i.origen && i.origen !== 'Manual'
+            ? '<span class="shop-origin">' + esc(i.origen) + '</span>' : '') + '</span>' +
           '<button type="button" class="icon-btn" data-action="shop-delete" data-id="' + esc(i.id) + '" aria-label="Quitar de la lista">' + Icons.x + '</button></div>'
         ).join('') + '</section>';
     });
@@ -2150,6 +2309,7 @@ function viewPlanner() {
   let h = '<div class="view"><div class="page-head"><div class="grow">' +
     '<span class="eyebrow">Organiza tu semana</span><h1 class="page-title">Plan semanal</h1>' +
     '<p class="page-sub">Asigna recetas a cada día y genera la lista de compras de toda la semana.</p></div>' +
+    '<button type="button" class="btn btn-soft" data-action="plan-repeat">' + Icons.copy + ' Repetir la semana anterior</button>' +
     '<button type="button" class="btn btn-primary" data-action="plan-to-shopping">' + Icons.cart + ' Generar compra</button></div>';
   if (!State.recipes.length) {
     h += emptyState(Icons.calendar, 'Primero necesitas recetas',
@@ -2327,6 +2487,214 @@ function bindConverter() {
   fillUnits();
 }
 
+
+/* ================= Nube opcional: Google Drive =================
+   Apagada por defecto y solo visible en Ajustes. Sin Client ID no se
+   carga ningún script de Google ni sale nada del dispositivo. El token
+   vive solo en memoria: nunca se guarda en localStorage. */
+const CloudDrive = {
+  token: null, expiresAt: 0, tokenClient: null, busy: false,
+  lastMessage: '', fileName: 'mi-recetario-backup.json',
+  clientId() { return (lsGet(CONFIG.STORAGE_KEYS.cloudClientId) || '').trim(); },
+  configured() { return !!this.clientId(); },
+  signedIn() { return !!this.token && Date.now() < this.expiresAt; },
+  lastSync() { return lsGet(CONFIG.STORAGE_KEYS.cloudLastSync) || ''; },
+  loadGis() {
+    if (window.google && google.accounts && google.accounts.oauth2)
+      return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error(
+        'No se pudo cargar el inicio de sesión de Google. Revisa tu conexión.'));
+      document.head.appendChild(script);
+    });
+  },
+  async signIn() {
+    if (!this.configured())
+      throw new Error('Falta configurar tu Client ID de Google en Ajustes → Nube (opcional).');
+    await this.loadGis();
+    return new Promise((resolve, reject) => {
+      this.tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: this.clientId(),
+        scope: 'https://www.googleapis.com/auth/drive.appdata',
+        callback: resp => {
+          if (resp && resp.access_token) {
+            this.token = resp.access_token;
+            this.expiresAt = Date.now() + ((resp.expires_in || 3600) - 60) * 1000;
+            this.lastMessage = 'Sesión iniciada con Google Drive.';
+            resolve(true);
+          } else {
+            reject(new Error('Google no concedió el acceso. Inténtalo de nuevo.'));
+          }
+        },
+        error_callback: err => reject(new Error(
+          'No se pudo iniciar sesión con Google' +
+          (err && err.type ? ' (' + err.type + ')' : '') +
+          '. Revisa el Client ID y que esta dirección esté autorizada en tu proyecto de Google.'))
+      });
+      this.tokenClient.requestAccessToken({ prompt: '' });
+    });
+  },
+  signOut() {
+    if (this.token && window.google && google.accounts && google.accounts.oauth2)
+      google.accounts.oauth2.revoke(this.token, () => {});
+    this.token = null; this.expiresAt = 0;
+    this.lastMessage = 'Sesión cerrada. Tu recetario sigue en este dispositivo.';
+  },
+  async api(url, opts) {
+    if (!this.signedIn()) throw new Error('Inicia sesión con Google primero.');
+    opts = opts || {};
+    opts.headers = Object.assign({}, opts.headers,
+      { Authorization: 'Bearer ' + this.token });
+    const res = await fetch(url, opts);
+    if (res.status === 401) {
+      this.token = null; this.expiresAt = 0;
+      throw new Error('Tu sesión de Google venció. Inicia sesión otra vez.');
+    }
+    if (!res.ok) {
+      let detail = '';
+      try { detail = (await res.json()).error.message || ''; } catch (e) {}
+      throw new Error('Google Drive respondió ' + res.status +
+        (detail ? ': ' + detail : '. Inténtalo de nuevo.'));
+    }
+    return res;
+  },
+  async findRemote() {
+    const q = encodeURIComponent("name='" + this.fileName + "' and trashed=false");
+    const res = await this.api('https://www.googleapis.com/drive/v3/files' +
+      '?spaces=appDataFolder&q=' + q + '&fields=files(id,name,modifiedTime,size)');
+    const data = await res.json();
+    return (data.files && data.files[0]) || null;
+  },
+  remoteIsNewer(remote) {
+    if (!remote) return false;
+    const last = Date.parse(this.lastSync());
+    return isNaN(last) || Date.parse(remote.modifiedTime) > last + 1000;
+  },
+  async upload(force) {
+    const remote = await this.findRemote();
+    if (remote && this.remoteIsNewer(remote) && !force) {
+      const go = await Modal.confirm('Hay una copia más nueva en Drive',
+        'El respaldo de Drive es del ' + fmtDate(remote.modifiedTime) +
+        ', más nuevo que tu última sincronización. Si subes ahora, lo reemplazas ' +
+        'con lo de este dispositivo. ¿Subir de todos modos?', 'Subir y reemplazar');
+      if (!go) return false;
+    }
+    const boundary = 'mr-' + Date.now().toString(36);
+    const metadata = remote
+      ? { name: this.fileName }
+      : { name: this.fileName, parents: ['appDataFolder'] };
+    const body = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' +
+      JSON.stringify(metadata) + '\r\n--' + boundary +
+      '\r\nContent-Type: application/json\r\n\r\n' +
+      JSON.stringify(DataIO.buildBackup()) + '\r\n--' + boundary + '--';
+    const url = 'https://www.googleapis.com/upload/drive/v3/files' +
+      (remote ? '/' + encodeURIComponent(remote.id) : '') +
+      '?uploadType=multipart&fields=id,modifiedTime';
+    const res = await this.api(url, {
+      method: remote ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'multipart/related; boundary=' + boundary },
+      body
+    });
+    const saved = await res.json();
+    lsSet(CONFIG.STORAGE_KEYS.cloudLastSync, saved.modifiedTime || new Date().toISOString());
+    lsSet(CONFIG.STORAGE_KEYS.lastExport, new Date().toISOString());
+    this.lastMessage = 'Respaldo subido a tu Google Drive (' +
+      State.recipes.length + ' recetas).';
+    return true;
+  },
+  async download() {
+    const remote = await this.findRemote();
+    if (!remote) {
+      this.lastMessage = 'Todavía no hay respaldo en tu Drive. Sube uno primero con «Sincronizar ahora».';
+      return false;
+    }
+    const go = await Modal.confirm('Bajar el respaldo de Drive',
+      'El respaldo de Drive es del ' + fmtDate(remote.modifiedTime) +
+      ' y reemplazará los datos de este dispositivo. ¿Continuar?', 'Bajar y reemplazar');
+    if (!go) return false;
+    const res = await this.api('https://www.googleapis.com/drive/v3/files/' +
+      encodeURIComponent(remote.id) + '?alt=media');
+    let clean;
+    try { clean = DataIO.validate(await res.json()); }
+    catch (err) {
+      throw new Error('El respaldo de Drive no es válido: ' + (err.message || 'archivo dañado'));
+    }
+    const ok = await DataIO.applyImport(clean);
+    if (!ok) throw new Error('No se pudo aplicar el respaldo: espacio lleno. Tus datos quedaron como estaban.');
+    lsSet(CONFIG.STORAGE_KEYS.cloudLastSync, remote.modifiedTime);
+    this.lastMessage = 'Respaldo de Drive aplicado: ' + clean.recipes.length + ' recetas.';
+    goView('home');
+    return true;
+  },
+  async sync() {
+    const remote = await this.findRemote();
+    if (remote && this.remoteIsNewer(remote)) return this.download();
+    return this.upload(true);
+  }
+};
+function cloudSettingsHtml() {
+  const last = CloudDrive.lastSync();
+  let h = '<section class="card pad" style="margin-bottom:18px">' +
+    '<h2 style="font-family:var(--font-display);margin:0 0 6px">Nube (opcional)</h2>' +
+    '<p style="color:var(--text-2);line-height:1.55;margin:0 0 12px">' +
+    'Apagada por defecto. Si la activas, tu respaldo se guarda en una carpeta ' +
+    'privada de <strong>tu</strong> Google Drive (appDataFolder, invisible en tu Drive) ' +
+    'para sincronizar celular y computadora. Sin nube, todo sigue local en este dispositivo.</p>';
+  if (!CloudDrive.configured()) {
+    h += '<div class="note-box" style="margin:0 0 12px">Falta configurarla: crea un ' +
+      'proyecto gratis en Google Cloud, activa la API de Drive y pega aquí tu ' +
+      '<strong>Client ID</strong> de OAuth. Sin Client ID no se carga nada de Google ' +
+      'y tu recetario sigue 100% local.</div>';
+  }
+  h += '<div class="field"><label for="cloudClientId">Client ID de Google</label>' +
+    '<input id="cloudClientId" class="input" type="text" autocomplete="off" ' +
+    'placeholder="1234567890-abc….apps.googleusercontent.com" value="' +
+    esc(CloudDrive.clientId()) + '">' +
+    '<div class="hint">Se guarda solo en este dispositivo. No es una contraseña: ' +
+    'identifica tu proyecto de Google; tu sesión nunca se guarda.</div></div>' +
+    '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">' +
+    '<button type="button" class="btn btn-soft" data-action="cloud-save-client">Guardar Client ID</button>';
+  if (CloudDrive.signedIn()) {
+    h += '<button type="button" class="btn btn-primary" data-action="cloud-sync">Sincronizar ahora</button>' +
+      '<button type="button" class="btn btn-soft" data-action="cloud-upload">Subir respaldo</button>' +
+      '<button type="button" class="btn btn-soft" data-action="cloud-download">Bajar respaldo</button>' +
+      '<button type="button" class="btn btn-ghost" data-action="cloud-signout">Cerrar sesión</button>';
+  } else {
+    h += '<button type="button" class="btn btn-primary" data-action="cloud-signin"' +
+      (CloudDrive.configured() ? '' : ' disabled') + '>Iniciar sesión con Google</button>';
+  }
+  h += '</div><p style="color:var(--text-3);font-size:.9rem;margin:12px 0 0" role="status">' +
+    (CloudDrive.signedIn() ? 'Sesión iniciada. ' : 'Sin sesión. ') +
+    (last ? 'Última sincronización: ' + fmtDate(last) + '.' : 'Sin sincronizar todavía.') +
+    (CloudDrive.lastMessage ? ' ' + esc(CloudDrive.lastMessage) : '') +
+    '</p></section>';
+  return h;
+}
+function trashSettingsHtml() {
+  const trash = purgeTrash(State.extras.trash);
+  let h = '<section class="card pad" style="margin-bottom:18px">' +
+    '<h2 style="font-family:var(--font-display);margin:0 0 6px">Papelera</h2>' +
+    '<p style="color:var(--text-2);line-height:1.55;margin:0 0 12px">' +
+    'Las recetas borradas se quedan aquí 30 días y luego se eliminan solas. ' +
+    'La papelera viaja en tu respaldo.</p>';
+  if (!trash.length) {
+    h += '<p style="color:var(--text-3);margin:0">La papelera está vacía.</p>';
+  } else {
+    h += trash.map(e =>
+      '<div class="list-row"><span class="grow"><span class="t">' + esc(e.recipe.nombre || 'Sin nombre') + '</span>' +
+      '<span class="d" style="display:block">Borrada el ' + fmtDate(e.deletedAt) + '</span></span>' +
+      '<button type="button" class="btn btn-soft btn-small" data-action="trash-restore" data-id="' +
+      esc(e.recipe.id) + '">Restaurar</button>' +
+      '<button type="button" class="btn btn-ghost btn-small" data-action="trash-delete" data-id="' +
+      esc(e.recipe.id) + '" style="color:var(--danger)">Borrar definitivo</button></div>').join('');
+  }
+  return h + '</section>';
+}
+
 /* ================= Vista: ajustes ================= */
 function viewSettings() {
   const theme = lsGet(CONFIG.STORAGE_KEYS.theme) || 'light';
@@ -2396,9 +2764,11 @@ function viewSettings() {
   }
   h += '<div style="margin-top:18px"><button type="button" class="btn btn-ghost" data-action="clear-all" style="color:var(--danger)">' +
     Icons.trash + ' Borrar todos los datos</button></div></section>';
+  h += trashSettingsHtml();
+  h += cloudSettingsHtml();
   h += '<section class="card pad"><h2 style="font-family:var(--font-display);margin:0 0 10px">Acerca de</h2>' +
     '<p style="color:var(--text-2);line-height:1.6;margin:0 0 8px"><strong>Mi Recetario v' + CONFIG.APP_VERSION + '</strong> — tu recetario personal, ' +
-    'sin conexión y sin cuentas. Formato de respaldo 5.4, compatible con las versiones anteriores.</p>' +
+    'local por defecto, con nube opcional en tu Google Drive. Formato de respaldo 5.4, compatible con las versiones anteriores.</p>' +
     '<p style="margin:0;font-weight:750;color:var(--accent-2)">' + esc(AI_CREDIT) + '</p>' +
     '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">' +
     '<button type="button" class="btn btn-soft" data-action="nav" data-view="tools">' + Icons.scale + ' Conversor y estadísticas</button>' +
@@ -3568,7 +3938,7 @@ async function handleActionClick(e) {
     case 'clear-search': State.search = ''; render(); break;
     case 'clear-filters':
       State.search = ''; State.filterCat = 'all'; State.filterFav = false;
-      State.filterFast = false; State.filterPhoto = false; State.filterTag = '';
+      State.filterFast = false; State.filterPhoto = false; State.filterTag = ''; State.pantry = '';
       render();
       break;
     case 'view-mode':
@@ -3748,6 +4118,11 @@ async function handleActionClick(e) {
       const removedExtras = clone(State.extras);
       const ok = await deleteWithUndo('«' + recipe.nombre + '»',
         () => {
+          State.extras.trash = purgeTrash(State.extras.trash)
+            .filter(e => e.recipe.id !== recipe.id);
+          State.extras.trash.unshift({
+            recipe: clone(recipe), deletedAt: new Date().toISOString()
+          });
           State.recipes = State.recipes.filter(r => r.id !== recipe.id);
           State.attempts = State.attempts.filter(a => a.recipeId !== recipe.id);
           DAYS.forEach(([day]) => {
@@ -3848,7 +4223,8 @@ async function handleActionClick(e) {
       const pending = State.extras.shopping.filter(i => !i.checked);
       if (!pending.length) { Toast.show('No queda nada por comprar', Icons.check); break; }
       shareText('Lista de compras',
-        'Lista de compras\n' + pending.map(i => '☐ ' + i.texto).join('\n'));
+        'Lista de compras\n' + groupShoppingByAisle(pending).map(g =>
+          '\n' + g.aisle + ':\n' + g.items.map(i => '☐ ' + i.texto).join('\n')).join('\n'));
       break;
     }
     case 'plan-add': {
@@ -3857,19 +4233,21 @@ async function handleActionClick(e) {
       const r = sel && recipeById(sel.value);
       if (r) {
         State.extras.plan[day].push({ recipeId: r.id, porciones: currentPortions(r) });
+        recordPlanSnapshot();
         await Storage.save(); render();
       }
       break;
     }
     case 'plan-remove':
       State.extras.plan[el.dataset.day].splice(parseInt(el.dataset.index, 10), 1);
+      recordPlanSnapshot();
       await Storage.save(); render();
       break;
     case 'plan-clear': {
       const backup = clone(State.extras.plan);
       await deleteWithUndo('plan semanal',
-        () => { DAYS.forEach(([d]) => { State.extras.plan[d] = []; }); },
-        () => { State.extras.plan = backup; });
+        () => { DAYS.forEach(([d]) => { State.extras.plan[d] = []; }); recordPlanSnapshot(); },
+        () => { State.extras.plan = backup; recordPlanSnapshot(); });
       break;
     }
     case 'plan-to-shopping': {
@@ -3989,6 +4367,96 @@ async function handleActionClick(e) {
     }
     case 'folder-reauth': await FileStorage.reauthorize(); render(); break;
     case 'export': DataIO.export(); break;
+    case 'backup-snooze':
+      lsSet(CONFIG.STORAGE_KEYS.backupSnooze, String(Date.now() + 7 * DAY_MS));
+      render();
+      Toast.show('Te lo recuerdo en una semana', Icons.clock);
+      break;
+    case 'clear-pantry': State.pantry = ''; render(); break;
+    case 'trash-restore': {
+      const restored = restoreTrashEntry(State.extras.trash, id,
+        State.recipes.map(r => r.id));
+      if (!restored) { Toast.show('Esa receta ya no está en la papelera', Icons.warn); break; }
+      State.extras.trash = restored.trash;
+      State.recipes.push(restored.recipe);
+      Storage.normalizeAll();
+      await Storage.save(); render();
+      Toast.show('Receta restaurada: ' + restored.recipe.nombre, Icons.check);
+      break;
+    }
+    case 'trash-delete': {
+      const entry = (State.extras.trash || []).find(e => e.recipe.id === id);
+      if (!entry) break;
+      const go = await Modal.confirm('Borrar definitivo',
+        '«' + (entry.recipe.nombre || 'Sin nombre') +
+        '» se eliminará para siempre. Esto no se puede deshacer.', 'Eliminar');
+      if (!go) break;
+      State.extras.trash = State.extras.trash.filter(e => e.recipe.id !== id);
+      await Storage.save(); render();
+      Toast.show('Receta eliminada definitivamente', Icons.trash);
+      break;
+    }
+    case 'plan-repeat': {
+      const prev = previousWeekPlan(State.extras.planHistory);
+      if (!prev) {
+        Toast.show('No hay plan de la semana anterior guardado todavía. ' +
+          'Arma esta semana y la próxima podrás repetirla.', Icons.calendar);
+        break;
+      }
+      if (planHasEntries(State.extras.plan)) {
+        const go = await Modal.confirm('Repetir la semana anterior',
+          'Tu plan de esta semana se reemplaza con el de la semana anterior. ¿Continuar?',
+          'Repetir plan');
+        if (!go) break;
+      }
+      State.extras.plan = prev;
+      recordPlanSnapshot();
+      await Storage.save(); render();
+      Toast.show('Plan de la semana anterior copiado', Icons.calendar, {
+        actionLabel: 'Generar compra',
+        onAction: () => {
+          const btn = document.querySelector('[data-action="plan-to-shopping"]');
+          if (btn) btn.click();
+        }
+      });
+      break;
+    }
+    case 'cloud-save-client': {
+      const input = byId('cloudClientId');
+      const value = input ? input.value.trim() : '';
+      if (value) lsSet(CONFIG.STORAGE_KEYS.cloudClientId, value);
+      else lsDel(CONFIG.STORAGE_KEYS.cloudClientId);
+      CloudDrive.lastMessage = value
+        ? 'Client ID guardado. Ya puedes iniciar sesión con Google.'
+        : 'Client ID borrado. La nube quedó desactivada.';
+      render();
+      break;
+    }
+    case 'cloud-signin': case 'cloud-sync': case 'cloud-upload':
+    case 'cloud-download': {
+      if (CloudDrive.busy) break;
+      CloudDrive.busy = true;
+      try {
+        if (action === 'cloud-signin') await CloudDrive.signIn();
+        else if (action === 'cloud-sync') await CloudDrive.sync();
+        else if (action === 'cloud-upload') await CloudDrive.upload(false);
+        else await CloudDrive.download();
+        if (CloudDrive.lastMessage)
+          Toast.show(CloudDrive.lastMessage, Icons.check);
+      } catch (err) {
+        CloudDrive.lastMessage = err.message || 'Algo salió mal con Google Drive.';
+        Toast.show(CloudDrive.lastMessage, Icons.warn);
+      } finally {
+        CloudDrive.busy = false;
+        if (State.view === 'settings') render();
+      }
+      break;
+    }
+    case 'cloud-signout':
+      CloudDrive.signOut();
+      render();
+      Toast.show('Sesión de Google cerrada', Icons.check);
+      break;
     case 'import': byId('importInput').click(); break;
     case 'clear-all': {
       const snapshot = clone(Storage.snapshot());
@@ -4147,6 +4615,7 @@ async function init() {
     try { Storage.normalizeAll(); } catch (e) {}
     setTimeout(() => Toast.show('Hubo un problema cargando tus datos. Exporta un respaldo si puedes.', Icons.warn), 600);
   }
+  recordPlanSnapshot();
   restoreEditorDraft();
   $$('[data-app-version]').forEach(el => { el.textContent = 'v' + CONFIG.APP_VERSION; });
   // Atajos del manifest y enlaces profundos
@@ -4180,6 +4649,9 @@ window.App = {
   parseShoppingLine, formatShoppingLine, mergeShoppingLine, parseVoiceCommand,
   voiceEnabled: () => VoiceService.enabled(),
   addIngredientsToShopping, parseRoute, routeHash, recipeCardHtml,
+  backupReminderDue, purgeTrash, restoreTrashEntry, parsePantryInput,
+  pantryMatchCount, rankByPantry, aisleFor, groupShoppingByAisle,
+  isoWeekKey, previousWeekPlan, cloud: CloudDrive,
   goView, openRecipe, version: CONFIG.APP_VERSION, backupVersion: CONFIG.VERSION
 };
 if (document.readyState === 'loading')
