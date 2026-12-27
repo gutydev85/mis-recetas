@@ -1,5 +1,11 @@
 # Cambios
 
+## v7.7.0
+- Personalización avanzada: secciones del inicio a elegir, vista inicial, forma de la foto, texto al cocinar y sombras.
+
+## v7.6.0
+- Más personalización: color propio, tipografía, fondo, tamaño de tarjetas y animaciones.
+
 ## v7.5.0
 - Pulido visual: tarjetas, hero, navegación, botones y animaciones suaves.
 

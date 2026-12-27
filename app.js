@@ -1,4 +1,4 @@
-/* Mi Recetario v7.5.0 — nube con sesión recordada y guardado
+/* Mi Recetario v7.7.0 — nube con sesión recordada y guardado
    automático. Antes: papelera, compras por pasillo, plan que se
    repite y nube opcional en Google Drive. Antes: tarjetas corregidas, historial, borrador
    persistente y compras que se suman. Antes: rework completo (dashboard, plan semanal, compras
@@ -13,7 +13,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.5.0',
+  APP_VERSION: '7.7.0',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -329,7 +329,10 @@ function defaultExtras() {
   return {
     plan: {}, shopping: [], recent: [], checkedIngredients: {},
     cookSession: null, viewMode: 'grid', theme: null, fontScale: 1, userName: '',
-    palette: 'durazno', uiStyle: 'redondeada',
+    palette: 'durazno', uiStyle: 'redondeada', customColor: '',
+    fontStyle: 'redondeada', bgStyle: 'degradado', animations: true, cardSize: 'normal',
+    homeSections: { hero: true, stats: true, recent: true, favs: true, fast: true, tools: true },
+    startView: 'home', cookText: 'normal', photoShape: 'ancha', shadows: true,
     trash: [], planHistory: {}
   };
 }
@@ -858,6 +861,19 @@ const Storage = {
     if (!['dark', 'light', 'system'].includes(ex.theme)) ex.theme = null;
     if (!['durazno','rosa','menta','cielo','lavanda','cacao'].includes(ex.palette)) ex.palette = 'durazno';
     if (!['redondeada','clasica','compacta'].includes(ex.uiStyle)) ex.uiStyle = 'redondeada';
+    if (!/^#[0-9a-f]{6}$/i.test(ex.customColor || '')) ex.customColor = '';
+    if (!['redondeada','clasica','moderna'].includes(ex.fontStyle)) ex.fontStyle = 'redondeada';
+    if (!['degradado','liso','puntos'].includes(ex.bgStyle)) ex.bgStyle = 'degradado';
+    ex.animations = ex.animations !== false;
+    if (!['normal','grandes','pequenas'].includes(ex.cardSize)) ex.cardSize = 'normal';
+    const hs = (ex.homeSections && typeof ex.homeSections === 'object') ? ex.homeSections : {};
+    ex.homeSections = { hero: hs.hero !== false, stats: hs.stats !== false,
+      recent: hs.recent !== false, favs: hs.favs !== false,
+      fast: hs.fast !== false, tools: hs.tools !== false };
+    if (!['home','recipes','planner','shopping'].includes(ex.startView)) ex.startView = 'home';
+    if (!['normal','grande','enorme'].includes(ex.cookText)) ex.cookText = 'normal';
+    if (!['ancha','cuadrada','alta'].includes(ex.photoShape)) ex.photoShape = 'ancha';
+    ex.shadows = ex.shadows !== false;
     ex.fontScale = Number.isFinite(ex.fontScale)
       ? Math.max(0.85, Math.min(1.3, ex.fontScale)) : 1;
     ex.userName = cleanUserName(ex.userName);
@@ -1476,7 +1492,7 @@ function routeHash(view) {
 function parseRoute(hash) {
   const parts = String(hash || '').replace(/^#\/?/, '').split('/').filter(Boolean)
     .map(p => { try { return decodeURIComponent(p); } catch (e) { return p; } });
-  if (!parts.length) return { view: 'home' };
+  if (!parts.length) return { view: (State.extras && State.extras.startView) || 'home' };
   const byName = Object.fromEntries(Object.entries(ROUTE_NAMES).map(([v, n]) => [n, v]));
   if (parts[0] === 'receta' && parts[1]) return { view: 'detail', recipeId: parts[1] };
   if (parts[0] === 'nueva-receta') return { view: 'editor', editorId: '' };
@@ -1579,8 +1595,9 @@ function viewHome() {
   const session = State.extras.cookSession;
   const sessionRecipe = session && recipeById(session.recipeId);
   const greet = greetingText();
+  const hs = State.extras.homeSections || {};
   let h = '<div class="view">';
-  if (featured) {
+  if (hs.hero !== false && featured) {
     h += '<section class="hero"><div class="hero-text">' +
       '<span class="eyebrow">Receta destacada</span>' +
       '<h2>' + esc(featured.nombre) + '</h2>' +
@@ -1592,7 +1609,7 @@ function viewHome() {
         '<button type="button" class="btn btn-ghost" data-action="surprise">' + Icons.shuffle + ' Sorpréndeme</button>' +
       '</div></div>' +
       '<div class="hero-media">' + (safeMediaSrc(featured.fotoPath) ? mediaHtml(featured) : '<img class="hero-seal" src="icon-512.png" alt="La foca chef de Mi Recetario">') + '</div></section>';
-  } else {
+  } else if (hs.hero !== false) {
     h += '<section class="hero"><div class="hero-text">' +
       '<span class="eyebrow">Mi Recetario v' + CONFIG.APP_VERSION + '</span>' +
       '<h2>Tu cocina, tu ritmo</h2>' +
@@ -1630,7 +1647,7 @@ function viewHome() {
       '<button type="button" class="btn btn-primary" data-action="draft-resume">' + Icons.edit + ' Seguir editando</button>' +
       '<button type="button" class="btn btn-ghost" data-action="draft-discard">Descartar</button></div>';
   }
-  h += '<div class="stats-row">' +
+  if (hs.stats !== false) h += '<div class="stats-row">' +
     statHtml(recipes.length, 'Recetas') + statHtml(favs.length, 'Favoritas') +
     statHtml(State.categories.length, 'Categorías') + statHtml(State.attempts.length, 'Intentos') +
     '</div>';
@@ -1654,13 +1671,13 @@ function viewHome() {
         : emptyState(Icons.search, 'Sin resultados', 'Nada coincide con «' + State.search + '». Prueba con otra palabra.')) +
       '</section>';
   } else {
-    h += section('Recientes', recent, 'recipes');
-    h += section('Favoritas', favs, 'recipes');
-    h += section('Rápidas, en 30 minutos o menos', fast, 'recipes');
+    if (hs.recent !== false) h += section('Recientes', recent, 'recipes');
+    if (hs.favs !== false) h += section('Favoritas', favs, 'recipes');
+    if (hs.fast !== false) h += section('Rápidas, en 30 minutos o menos', fast, 'recipes');
     if (recipes.length && !recent.length && !favs.length && !fast.length)
       h += section('Tus recetas', recipes, 'recipes');
   }
-  h += '<section class="section"><div class="section-head"><h2>Herramientas</h2></div>' +
+  if (hs.tools !== false) h += '<section class="section"><div class="section-head"><h2>Herramientas</h2></div>' +
     '<div class="recipe-grid">' +
     toolCard('planner', Icons.calendar, 'Plan semanal', 'Organiza la semana y genera la compra') +
     toolCard('shopping', Icons.cart, 'Lista de compras', 'Ingredientes de varias recetas en una lista') +
@@ -2874,6 +2891,50 @@ function viewSettings() {
       '<button type="button" data-action="set-ui" data-ui="' + v + '"' +
       ((State.extras.uiStyle||'redondeada') === v ? ' class="active"' : '') + '>' + l + '</button>').join('') +
     '</div><div class="hint">Redondeada y suave, clásica con esquinas discretas, o compacta para ver más en pantalla.</div></div>' +
+    '<div class="field"><label for="customColor">O tu propio color</label>' +
+    '<div style="display:flex;gap:10px;align-items:center"><input id="customColor" type="color" value="' +
+    esc(State.extras.customColor || '#b04a58') + '" style="width:56px;height:40px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);padding:4px">' +
+    (State.extras.customColor
+      ? '<button type="button" class="btn btn-soft btn-small" data-action="clear-custom-color">Quitar color propio</button>'
+      : '<span class="hint" style="margin:0">Toca el cuadro y elige cualquier color.</span>') +
+    '</div></div>' +
+    '<div class="field"><label>Tipografía</label><div class="seg" role="group" aria-label="Tipografía">' +
+    [['redondeada','Redondeada'],['clasica','Clásica'],['moderna','Moderna']].map(([v,l]) =>
+      '<button type="button" data-action="set-font" data-font="' + v + '"' +
+      ((State.extras.fontStyle||'redondeada') === v ? ' class="active"' : '') + '>' + l + '</button>').join('') +
+    '</div></div>' +
+    '<div class="field"><label>Fondo</label><div class="seg" role="group" aria-label="Fondo">' +
+    [['degradado','Degradado'],['liso','Liso'],['puntos','Puntos']].map(([v,l]) =>
+      '<button type="button" data-action="set-bg" data-bg="' + v + '"' +
+      ((State.extras.bgStyle||'degradado') === v ? ' class="active"' : '') + '>' + l + '</button>').join('') +
+    '</div></div>' +
+    '<div class="field"><label>Tamaño de tarjetas</label><div class="seg" role="group" aria-label="Tamaño de tarjetas">' +
+    [['pequenas','Pequeñas'],['normal','Normales'],['grandes','Grandes']].map(([v,l]) =>
+      '<button type="button" data-action="set-card-size" data-size="' + v + '"' +
+      ((State.extras.cardSize||'normal') === v ? ' class="active"' : '') + '>' + l + '</button>').join('') +
+    '</div></div>' +
+    switchRow('animations', 'Animaciones', 'Movimientos suaves al cambiar de vista y tocar tarjetas', State.extras.animations !== false) +
+    '<div class="field"><label>Al abrir la app, ir a</label><div class="seg" role="group" aria-label="Vista inicial">' +
+    [['home','Inicio'],['recipes','Recetas'],['planner','Plan'],['shopping','Compras']].map(([v,l]) =>
+      '<button type="button" data-action="set-start-view" data-view="' + v + '"' +
+      ((State.extras.startView||'home') === v ? ' class="active"' : '') + '>' + l + '</button>').join('') +
+    '</div></div>' +
+    '<div class="field"><label>Foto de las tarjetas</label><div class="seg" role="group" aria-label="Foto de las tarjetas">' +
+    [['ancha','Ancha'],['cuadrada','Cuadrada'],['alta','Alta']].map(([v,l]) =>
+      '<button type="button" data-action="set-photo-shape" data-shape="' + v + '"' +
+      ((State.extras.photoShape||'ancha') === v ? ' class="active"' : '') + '>' + l + '</button>').join('') +
+    '</div></div>' +
+    '<div class="field"><label>Texto al cocinar</label><div class="seg" role="group" aria-label="Texto al cocinar">' +
+    [['normal','Normal'],['grande','Grande'],['enorme','Enorme']].map(([v,l]) =>
+      '<button type="button" data-action="set-cook-text" data-size="' + v + '"' +
+      ((State.extras.cookText||'normal') === v ? ' class="active"' : '') + '>' + l + '</button>').join('') +
+    '</div></div>' +
+    switchRow('shadows', 'Sombras', 'Profundidad suave en tarjetas y botones', State.extras.shadows !== false) +
+    '<div class="field" style="margin-top:14px"><label>Secciones del inicio</label>' +
+    [['hero','Receta destacada'],['stats','Estadísticas'],['recent','Recientes'],
+     ['favs','Favoritas'],['fast','Rápidas'],['tools','Herramientas']].map(([k,l]) =>
+      switchRow('home-' + k, l, '', (State.extras.homeSections || {})[k] !== false)).join('') +
+    '</div>' +
     '<div class="field"><label for="fontScale">Tamaño de texto</label>' +
     '<input id="fontScale" type="range" min="0.85" max="1.3" step="0.05" value="' + fontScale + '" style="width:100%;accent-color:var(--accent)">' +
     '<div class="hint">Se aplica al instante en toda la app.</div></div></section>';
@@ -2956,6 +3017,11 @@ function bindSettings() {
         : 'Saludo sin nombre', Icons.check);
     });
   }
+  const colorInput = byId('customColor');
+  if (colorInput) colorInput.addEventListener('input', () => {
+    State.extras.customColor = colorInput.value;
+    applyAppearance(); Storage.saveDebounced();
+  });
   const range = byId('fontScale');
   if (range) range.addEventListener('input', () => {
     const v = parseFloat(range.value);
@@ -2973,8 +3039,23 @@ function bindSettings() {
   } else if (info) info.textContent = '';
 }
 function applyAppearance() {
-  document.documentElement.dataset.palette = State.extras.palette || 'durazno';
-  document.documentElement.dataset.ui = State.extras.uiStyle || 'redondeada';
+  const root = document.documentElement;
+  root.dataset.palette = State.extras.palette || 'durazno';
+  root.dataset.ui = State.extras.uiStyle || 'redondeada';
+  root.dataset.font = State.extras.fontStyle || 'redondeada';
+  root.dataset.bg = State.extras.bgStyle || 'degradado';
+  root.dataset.cards = State.extras.cardSize || 'normal';
+  root.dataset.animations = State.extras.animations === false ? 'off' : 'on';
+  root.dataset.cookText = State.extras.cookText || 'normal';
+  root.dataset.photo = State.extras.photoShape || 'ancha';
+  root.dataset.shadows = State.extras.shadows === false ? 'off' : 'on';
+  if (State.extras.customColor) {
+    root.style.setProperty('--accent', State.extras.customColor);
+    root.style.setProperty('--accent-2', State.extras.customColor);
+  } else {
+    root.style.removeProperty('--accent');
+    root.style.removeProperty('--accent-2');
+  }
 }
 function applyTheme(theme) {
   if (!['dark', 'light', 'system'].includes(theme)) theme = 'light';
@@ -4474,10 +4555,31 @@ async function handleActionClick(e) {
       State.extras.palette = el.dataset.palette; applyAppearance(); Storage.save(); render(); break;
     case 'set-ui':
       State.extras.uiStyle = el.dataset.ui; applyAppearance(); Storage.save(); render(); break;
+    case 'set-font':
+      State.extras.fontStyle = el.dataset.font; applyAppearance(); Storage.save(); render(); break;
+    case 'set-bg':
+      State.extras.bgStyle = el.dataset.bg; applyAppearance(); Storage.save(); render(); break;
+    case 'set-card-size':
+      State.extras.cardSize = el.dataset.size; applyAppearance(); Storage.save(); render(); break;
+    case 'set-start-view':
+      State.extras.startView = el.dataset.view; Storage.save(); render();
+      Toast.show('Al abrir irás a esa vista', Icons.check); break;
+    case 'set-photo-shape':
+      State.extras.photoShape = el.dataset.shape; applyAppearance(); Storage.save(); render(); break;
+    case 'set-cook-text':
+      State.extras.cookText = el.dataset.size; applyAppearance(); Storage.save(); render(); break;
+    case 'clear-custom-color':
+      State.extras.customColor = ''; applyAppearance(); Storage.save(); render(); break;
     case 'setting-toggle': {
       const key = el.dataset.key;
       const now = el.getAttribute('aria-checked') === 'true';
       if (key === 'sound') AudioEngine.enabled = !now;
+      if (key === 'animations') { State.extras.animations = !now; applyAppearance(); Storage.save(); }
+      if (key === 'shadows') { State.extras.shadows = !now; applyAppearance(); Storage.save(); }
+      if (key.startsWith('home-')) {
+        State.extras.homeSections = State.extras.homeSections || {};
+        State.extras.homeSections[key.slice(5)] = !now; Storage.save();
+      }
       if (key === 'cloud-remember') {
         CloudDrive.setRemember(!now);
         Toast.show(!now
@@ -4808,6 +4910,8 @@ async function init() {
   } else if (params.get('vista') === 'compras') initialRoute = { view: 'shopping' };
   else if (params.get('vista') === 'semana') initialRoute = { view: 'planner' };
   else if (window.location.hash) initialRoute = parseRoute(window.location.hash);
+  else if (State.extras.startView && State.extras.startView !== 'home')
+    initialRoute = { view: State.extras.startView };
   byId('app').hidden = false;
   if (initialRoute) applyRoute(initialRoute);
   else render();

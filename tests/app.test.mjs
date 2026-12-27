@@ -62,7 +62,7 @@ const App = loadApp();
 const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 
 test('versión de la app', () => {
-  assert.equal(App.version, '7.5.0');
+  assert.equal(App.version, '7.7.0');
   assert.equal(App.backupVersion, 5.4);
 });
 
@@ -406,4 +406,16 @@ test('personalización: color e interfaz en Ajustes', () => {
   assert.match(src, /data-action="set-palette"/);
   assert.match(src, /data-action="set-ui"/);
   assert.match(src, /palette: 'durazno', uiStyle: 'redondeada'/);
+});
+
+test('más personalización: color propio, tipografía, fondo, tarjetas y animaciones', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  for (const a of ['set-font','set-bg','set-card-size','clear-custom-color','customColor','animations'])
+    assert.match(src, new RegExp(a));
+});
+
+test('personalización avanzada: inicio, vista inicial, foto, texto al cocinar y sombras', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  for (const a of ['homeSections','set-start-view','set-photo-shape','set-cook-text','shadows'])
+    assert.match(src, new RegExp(a));
 });

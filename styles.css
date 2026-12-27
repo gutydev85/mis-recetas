@@ -1,4 +1,4 @@
-/* Mi Recetario v7.5.0 — identidad de la foca chef del icono:
+/* Mi Recetario v7.7.0 — identidad de la foca chef del icono:
    durazno y crema, cacao, rosa del tazón y gris foca. Sin frameworks. */
 :root{
   --font-scale:1;
@@ -700,3 +700,24 @@ html[data-ui="compacta"]{--radius-md:14px;--radius-lg:16px;--radius-xl:18px}
 html[data-ui="compacta"] .view-root{padding-top:12px}
 html[data-ui="compacta"] .card.pad{padding:14px}
 html[data-ui="compacta"] .btn{min-height:40px;padding-top:8px;padding-bottom:8px}
+
+/* ---------- Más personalización ---------- */
+html[data-font="clasica"]{--font-display:Georgia,'Times New Roman',serif;--font-body:Georgia,'Times New Roman',serif}
+html[data-font="moderna"]{--font-display:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--font-body:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+html[data-bg="liso"] body{background:var(--bg)}
+html[data-bg="puntos"] body{background-image:radial-gradient(var(--border) 1.4px,transparent 1.5px);background-size:22px 22px;background-color:var(--bg)}
+html[data-cards="grandes"] .recipe-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+html[data-cards="pequenas"] .recipe-grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+@media(max-width:640px){
+  html[data-cards="grandes"] .recipe-grid{grid-template-columns:1fr}
+  html[data-cards="pequenas"] .recipe-grid{grid-template-columns:repeat(3,1fr);gap:10px}
+}
+html[data-animations="off"] *,html[data-animations="off"] *::before,html[data-animations="off"] *::after{animation:none!important;transition:none!important}
+
+/* ---------- Personalización avanzada ---------- */
+html[data-photo="cuadrada"] .recipe-card .thumb{aspect-ratio:1/1}
+html[data-photo="alta"] .recipe-card .thumb{aspect-ratio:3/4}
+html[data-cook-text="grande"] .cook-step-text{font-size:1.55rem;line-height:1.45}
+html[data-cook-text="enorme"] .cook-step-text{font-size:1.95rem;line-height:1.4}
+html[data-shadows="off"] .card,html[data-shadows="off"] .recipe-card,html[data-shadows="off"] .btn,
+html[data-shadows="off"] .hero,html[data-shadows="off"] .chip,html[data-shadows="off"] .fab{box-shadow:none!important}

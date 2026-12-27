@@ -7,7 +7,7 @@
 **Tu recetario personal en el navegador: cocina paso a paso, con voz, sin cuentas y sin perder tus recetas.**
 
 [![Abrir la app](https://img.shields.io/badge/Abrir_la_app-gutydev85.github.io-b04a58?style=for-the-badge)](https://gutydev85.github.io/mis-recetas/)
-[![Versión](https://img.shields.io/badge/versi%C3%B3n-7.5.0-8a5a2b?style=flat-square)](https://github.com/gutydev85/mis-recetas/releases)
+[![Versión](https://img.shields.io/badge/versi%C3%B3n-7.7.0-8a5a2b?style=flat-square)](https://github.com/gutydev85/mis-recetas/releases)
 [![PWA](https://img.shields.io/badge/PWA-instalable_y_offline-527a4a?style=flat-square)](https://gutydev85.github.io/mis-recetas/)
 [![Privacidad](https://img.shields.io/badge/privacidad-local_por_defecto-7e8a90?style=flat-square)](privacidad.html)
 [![Hecho con IA](https://img.shields.io/badge/hecho_con_IA-Muse-c94f6d?style=flat-square)](#cr%C3%A9ditos)
@@ -41,7 +41,7 @@ Guarda tus recetas, ajusta las porciones con fracciones exactas, planifica la se
 - **Editor completo** con vista previa en vivo, pegado de recetas desde texto, foto por paso y cronómetros de la receta. El borrador se guarda solo en tu dispositivo: si cierras o recargas a mitad de escribir, al volver sigues donde ibas.
 - **Intentos**: registra cómo te quedó cada receta, con foto, calificación y notas; el promedio aparece en la tarjeta.
 - **Diario** de notas de cocina, **conversor** (°C ⇄ °F, tazas ⇄ gramos por ingrediente, cucharadas ⇄ ml, gramos ⇄ onzas) y **estadísticas**.
-- **Apariencia**: identidad de la foca chef del icono (durazno, crema, cacao y rosa del tazón), tema claro, oscuro o del sistema, **color principal a elegir** (durazno, rosa, menta, cielo, lavanda o cacao), **interfaz redondeada, clásica o compacta**, tamaño de texto ajustable y tu nombre para el saludo del inicio («Buenas tardes, Nombre, ¿qué cocinamos hoy?»).
+- **Apariencia**: identidad de la foca chef del icono (durazno, crema, cacao y rosa del tazón), tema claro, oscuro o del sistema, **color principal a elegir** (durazno, rosa, menta, cielo, lavanda o cacao), **interfaz redondeada, clásica o compacta**, **color propio**, tipografía, fondo, tamaño de tarjetas, animaciones y tamaño de texto ajustable y tu nombre para el saludo del inicio («Buenas tardes, Nombre, ¿qué cocinamos hoy?»).
 - **Papelera de 30 días**: borrar una receta la manda a la papelera (Ajustes → Papelera) con deshacer inmediato; puedes restaurarla intacta o borrarla definitivo. Pasados 30 días se elimina sola, y la papelera viaja en tu respaldo.
 - **Recordatorio de respaldo**: si tienes recetas y nunca exportaste o pasaron 30 días, el inicio te lo recuerda con botón para exportar o posponerlo una semana.
 - **«¿Qué puedo cocinar con…?»**: en Recetas escribes los ingredientes que tienes (pollo, limón, ajo) y la app ordena tus recetas por cuántos de esos usan, sin importar acentos.
@@ -93,7 +93,7 @@ npm run check
 
 ---
 
-✦ Hecho con IA · Muse · Mi Recetario v7.5.0
+✦ Hecho con IA · Muse · Mi Recetario v7.7.0
 
 ## Créditos
 
