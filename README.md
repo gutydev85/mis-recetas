@@ -1,4 +1,4 @@
-# Mi Recetario v7.4.1
+# Mi Recetario v7.4.2
 
 ✦ **Hecho con IA · Muse** — esta app fue construida con ayuda de inteligencia artificial (Muse).
 
@@ -28,6 +28,8 @@ Tu recetario personal en el navegador: guarda tus recetas, ajusta las porciones 
 - **Navegación de verdad**: el botón atrás del celular vuelve a la vista anterior, recargar conserva dónde estabas y cada receta tiene su enlace (`#/receta/…`). Las tarjetas se ven compactas en celular (dos por fila) y en computadora, y toda la tarjeta es tocable.
 
 ## Privacidad: tus datos no salen de aquí (salvo que tú actives la nube)
+
+Política completa: [privacidad.html](privacidad.html). Cada persona usa su propia cuenta de Google y su propio Drive; el desarrollador no puede ver recetas ni correos de los usuarios, y la app nunca muestra tu correo.
 
 - Sin anuncios ni analíticas. Las recetas, fotos, intentos y notas se guardan en el navegador de tu dispositivo (IndexedDB) o, si lo activas en computadora, en una carpeta que tú elijas.
 - La nube es **opcional y apagada por defecto**: solo existe en Ajustes → «Nube (opcional)». Si inicias sesión con tu cuenta de Google, el respaldo (formato 5.4, con papelera e historial de plan en `extras`) se sube a la carpeta privada `appDataFolder` de tu propio Google Drive; el Client ID integrado solo identifica a la app y cada persona usa su cuenta y su Drive. El token de sesión vive solo en memoria y nunca se guarda en el dispositivo; «Mantener sesión iniciada» guarda únicamente tu correo para intentar renovar la sesión en silencio al abrir (depende de la sesión de Google de tu navegador).
@@ -67,4 +69,4 @@ npm run check
 
 ---
 
-✦ Hecho con IA · Muse · Mi Recetario v7.4.1
+✦ Hecho con IA · Muse · Mi Recetario v7.4.2

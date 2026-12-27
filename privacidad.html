@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacidad · Mi Recetario</title>
+<meta name="description" content="Política de privacidad de Mi Recetario: datos locales y nube opcional en tu propio Google Drive.">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 16px 48px;
+    font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #f7e3c8; color: #4a2f23; line-height: 1.6;
+  }
+  main {
+    max-width: 720px; margin: 0 auto; background: #fff8ee;
+    border-radius: 20px; padding: 28px 24px;
+    box-shadow: 0 8px 30px rgba(74, 47, 35, .12);
+  }
+  h1 {
+    font-family: "Baloo 2", "Nunito", system-ui, sans-serif;
+    margin: 0 0 4px; font-size: 1.9rem; color: #6b3f2a;
+  }
+  h2 {
+    font-family: "Baloo 2", "Nunito", system-ui, sans-serif;
+    margin: 26px 0 6px; font-size: 1.25rem; color: #6b3f2a;
+  }
+  p, li { margin: 0 0 10px; }
+  ul { margin: 0 0 10px; padding-left: 22px; }
+  .fecha { color: #8a6a58; margin-bottom: 18px; }
+  a { color: #b3543f; font-weight: 700; }
+  code { background: #f3e2cd; border-radius: 6px; padding: 1px 6px; }
+  .volver { display: inline-block; margin-top: 22px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Privacidad de Mi Recetario</h1>
+  <p class="fecha">Última actualización: diciembre de 2026 · Mi Recetario v7.4.2</p>
+
+  <h2>Lo esencial</h2>
+  <p>Mi Recetario guarda tus recetas, fotos, intentos y notas
+  <strong>en tu propio dispositivo</strong> (en el navegador). La app no tiene
+  servidores propios, ni cuentas propias, ni anuncios, ni analíticas:
+  nadie recibe tus datos por usarla.</p>
+
+  <h2>La nube es opcional</h2>
+  <p>Solo si tú la activas en <strong>Ajustes → Nube (opcional)</strong> e
+  inicias sesión con tu cuenta de Google, la app guarda una copia de tu
+  respaldo en la carpeta privada de aplicación
+  (<code>appDataFolder</code>) de <strong>tu propio Google Drive</strong>.
+  Esa carpeta es invisible en tu Drive y solo esta app puede verla.</p>
+  <ul>
+    <li>Cada persona usa <strong>su propia cuenta</strong> de Google y
+    <strong>su propio Drive</strong>. El proyecto de Google que identifica a
+    la app no guarda datos de nadie.</li>
+    <li>El desarrollador <strong>no puede ver</strong> tus recetas, tus fotos
+    ni tu correo. No hay ningún servidor intermedio.</li>
+    <li>Si no activas la nube, no se carga nada de Google y todo sigue
+    local en tu dispositivo.</li>
+  </ul>
+
+  <h2>Permisos que se piden</h2>
+  <ul>
+    <li><code>drive.appdata</code>: crear y leer el archivo de respaldo
+    dentro de la carpeta privada de la app en tu Drive. No da acceso al
+    resto de tu Drive.</li>
+    <li><code>openid</code> y <code>email</code>: iniciar sesión y recordar
+    tu cuenta en tu dispositivo si activas «Mantener sesión iniciada».
+    Tu correo nunca se muestra en la app ni se envía a ningún sitio
+    salvo a Google como pista de inicio de sesión.</li>
+  </ul>
+  <p>La sesión (token) vive solo en la memoria del navegador mientras usas
+  la app; nunca se guarda en el dispositivo.</p>
+
+  <h2>Otras conexiones</h2>
+  <ul>
+    <li>Las tipografías de Google Fonts se descargan la primera vez y
+    después quedan en caché para funcionar sin conexión.</li>
+    <li>Si un respaldo que importas trae fotos enlazadas por HTTPS, esas
+    imágenes se cargan de su servidor.</li>
+    <li>Los comandos de voz son opcionales y usan el servicio de
+    reconocimiento de tu navegador, como se explica en Ajustes.</li>
+  </ul>
+
+  <h2>Cómo borrar tus datos</h2>
+  <ul>
+    <li><strong>En el dispositivo:</strong> Ajustes → Tus datos →
+    «Borrar todos los datos», o borra los datos del sitio en tu navegador.</li>
+    <li><strong>En la nube:</strong> cierra sesión en Ajustes → Nube y
+    revoca el acceso de la app en
+    <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>.
+    Al revocar el acceso, Google elimina también los datos que la app
+    guardaba en tu Drive.</li>
+  </ul>
+
+  <h2>Contacto</h2>
+  <p>Para preguntas sobre esta política, escribe al
+  <strong>correo de contacto de la app</strong> indicado en la ficha de la
+  aplicación.</p>
+
+  <a class="volver" href="./">← Volver a Mi Recetario</a>
+</main>
+</body>
+</html>

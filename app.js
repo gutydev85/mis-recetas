@@ -1,4 +1,4 @@
-/* Mi Recetario v7.4.1 — nube con sesión recordada y guardado
+/* Mi Recetario v7.4.2 — nube con sesión recordada y guardado
    automático. Antes: papelera, compras por pasillo, plan que se
    repite y nube opcional en Google Drive. Antes: tarjetas corregidas, historial, borrador
    persistente y compras que se suman. Antes: rework completo (dashboard, plan semanal, compras
@@ -13,7 +13,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.4.1',
+  APP_VERSION: '7.4.2',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -2603,8 +2603,7 @@ token: null, expiresAt: 0, busy: false, tokenClient: null,
     await this.loadGis();
     await this.requestToken({ prompt: '', hint: this.hint() });
     await this.fetchEmail();
-    this.lastMessage = 'Sesión iniciada con Google Drive' +
-      (this.email ? ' (' + this.email + ')' : '') + '.';
+    this.lastMessage = 'Sesión iniciada con Google Drive.';
     return true;
   },
   /* Al abrir la app, si «Mantener sesión» está activo: renovar en
@@ -2617,7 +2616,7 @@ token: null, expiresAt: 0, busy: false, tokenClient: null,
       await this.requestToken({ prompt: '', hint: this.hint() });
       await this.fetchEmail();
       if (!this.email) this.email = this.hint();
-      this.lastMessage = 'Sesión restaurada (' + this.email + ').';
+      this.lastMessage = 'Sesión restaurada.';
       return true;
     } catch (e) {
       this.token = null; this.expiresAt = 0;
@@ -2806,12 +2805,12 @@ function cloudSettingsHtml() {
   }
   h += '</div><p style="color:var(--text-3);font-size:.9rem;margin:12px 0 0" role="status">' +
     (CloudDrive.signedIn()
-      ? 'Sesión iniciada' + (CloudDrive.email ? ' como ' + esc(CloudDrive.email) : '') + '. '
+      ? 'Sesión iniciada. '
       : 'Sin sesión. ') +
     (last ? 'Última sincronización: ' + fmtDateTime(last) + '.' : 'Sin sincronizar todavía.') +
     (CloudDrive.autoStatus ? ' ' + esc(CloudDrive.autoStatus) : '') +
     (CloudDrive.lastMessage ? ' ' + esc(CloudDrive.lastMessage) : '') +
-    '</p></section>';
+    '</p><p style="margin:10px 0 0"><a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></p></section>';
   return h;
 }
 function trashSettingsHtml() {
@@ -2910,6 +2909,7 @@ function viewSettings() {
     '<p style="color:var(--text-2);line-height:1.6;margin:0 0 8px"><strong>Mi Recetario v' + CONFIG.APP_VERSION + '</strong> — tu recetario personal, ' +
     'local por defecto, con nube opcional en tu Google Drive. Formato de respaldo 5.4, compatible con las versiones anteriores.</p>' +
     '<p style="margin:0;font-weight:750;color:var(--accent-2)">' + esc(AI_CREDIT) + '</p>' +
+    '<p style="margin:10px 0 0"><a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></p>' +
     '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">' +
     '<button type="button" class="btn btn-soft" data-action="nav" data-view="tools">' + Icons.scale + ' Conversor y estadísticas</button>' +
     '<button type="button" class="btn btn-soft" data-action="nav" data-view="attempts">' + Icons.chart + ' Mis intentos</button>' +

@@ -62,7 +62,7 @@ const App = loadApp();
 const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 
 test('versión de la app', () => {
-  assert.equal(App.version, '7.4.1');
+  assert.equal(App.version, '7.4.2');
   assert.equal(App.backupVersion, 5.4);
 });
 
@@ -377,4 +377,21 @@ test('nube: guardado automático apagado por defecto, con debounce', () => {
   assert.match(src, /Guardado automático en la nube/);
   assert.match(src, /Mantener sesión iniciada/);
   assert.match(src, /onDataSaved = \(\) => CloudDrive\.scheduleAutoSave\(\)/);
+});
+
+test('privacidad: la nube nunca muestra el correo y enlaza la política', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /Sesión iniciada' \+ \(CloudDrive\.email/);
+  assert.doesNotMatch(src, /' \(' \+ this\.email/);
+  assert.doesNotMatch(src, /Sesión restaurada \('/);
+  assert.match(src, /'Sesión iniciada\. '/);
+  assert.ok((src.match(/privacidad\.html/g) || []).length >= 2);
+  const page = readFileSync(new URL('../privacidad.html', import.meta.url), 'utf8');
+  assert.match(page, /appDataFolder/);
+  assert.match(page, /drive\.appdata/);
+  assert.match(page, /myaccount\.google\.com\/permissions/);
+  assert.match(page, /correo de contacto de la app/);
+  assert.doesNotMatch(page, /gutydev85@gmail\.com/);
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /privacidad\.html/);
 });
