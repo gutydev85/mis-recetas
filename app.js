@@ -1,4 +1,4 @@
-/* Mi Recetario v7.3.1 — tarjetas corregidas, historial, borrador
+/* Mi Recetario v7.3.2 — tarjetas corregidas, historial, borrador
    persistente y compras que se suman. Antes: rework completo (dashboard, plan semanal, compras
    global, conversor, estadísticas y modo cocinar inmersivo).
    El formato de respaldo sigue siendo 5.4 y los datos guardados por las
@@ -10,7 +10,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.3.1',
+  APP_VERSION: '7.3.2',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -2694,6 +2694,7 @@ const Cook = {
   voiceClearTimer: null, voiceRestartTimer: null, voiceRestarts: 0,
   voiceFailures: 0, voiceLastError: '', voiceLocal: false,
   speaking: false, spokenText: '', lastVoiceAt: 0, lastVoiceText: '',
+  voiceEchoUntil: 0,
   get recipe() { return recipeById(this.recipeId); },
   steps() {
     const r = this.recipe;
@@ -2942,6 +2943,9 @@ const Cook = {
       return false;
     }
     speechSynthesis.cancel();
+    // Mientras la receta se lee, el micrófono se pausa: si no, la app se
+    // escucha a sí misma y puede obedecer palabras del paso («siguiente»…).
+    this.pauseRecognitionForSpeech();
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = 'es-MX';
     utter.rate = 0.98;
@@ -2952,7 +2956,12 @@ const Cook = {
     this.spokenText = normalizeText(text);
     const done = () => {
       this.speaking = false;
-      setTimeout(() => { this.spokenText = ''; }, 600);
+      this.voiceEchoUntil = Date.now() + 900;
+      setTimeout(() => { this.spokenText = ''; }, 900);
+      if (this.listening && this.active) {
+        clearTimeout(this.voiceRestartTimer);
+        this.voiceRestartTimer = setTimeout(() => this.startRecognition(), 900);
+      }
     };
     utter.onend = done;
     utter.onerror = done;
@@ -3213,8 +3222,20 @@ const Cook = {
       this.setVoiceStatus('Escuchando en tu dispositivo… di «ayuda»', '', '');
     this.startRecognition();
   },
+  pauseRecognitionForSpeech() {
+    clearTimeout(this.voiceRestartTimer);
+    if (this.recognition) {
+      try {
+        this.recognition.onend = null;
+        this.recognition.onresult = null;
+        this.recognition.onerror = null;
+        this.recognition.abort();
+      } catch (e) {}
+      this.recognition = null;
+    }
+  },
   startRecognition() {
-    if (!this.listening || !this.active) return;
+    if (!this.listening || !this.active || this.speaking) return;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return;
     const rec = new SR();
@@ -3238,6 +3259,7 @@ const Cook = {
       if (!this.voiceHeard) this.setVoiceStatus('Te escucho…', '', '');
     };
     rec.onresult = e => {
+      if (this.speaking || Date.now() < this.voiceEchoUntil) return;
       this.voiceFailures = 0;
       this.voiceRestarts = 0;
       this.voiceLastError = '';
