@@ -62,7 +62,7 @@ const App = loadApp();
 const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 
 test('versión de la app', () => {
-  assert.equal(App.version, '7.2.4');
+  assert.equal(App.version, '7.3.0');
   assert.equal(App.backupVersion, 5.4);
 });
 
@@ -227,4 +227,12 @@ test('voz: intenta reconocimiento en el dispositivo antes que la nube', () => {
   assert.match(src, /SR\.available\(opts\)/);
   assert.match(src, /SR\.install\(opts\)/);
   assert.match(src, /rec\.processLocally = !!this\.voiceLocal/);
+});
+
+test('voz opcional: desactivada por defecto y con comprobación al activar', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.equal(App.voiceEnabled(), false);
+  assert.match(src, /switchRow\('voice', 'Comandos de voz'/);
+  assert.match(src, /No se pudo activar la voz/);
+  assert.match(src, /async probe\(onStatus\)/);
 });

@@ -1,4 +1,4 @@
-# Mi Recetario v7.2.4
+# Mi Recetario v7.3.0
 
 ✦ **Hecho con IA · Muse** — esta app fue construida con ayuda de inteligencia artificial (Muse).
 
@@ -11,7 +11,7 @@ Tu recetario personal en el navegador: guarda tus recetas, ajusta las porciones 
 - **Inicio tipo dashboard**: receta destacada, «Sorpréndeme», recientes, favoritas, rápidas y estadísticas.
 - **Recetas con foto o video**, categorías, etiquetas y dificultad. Búsqueda que ignora acentos («cafe» encuentra «café»), filtros con chips, orden y vista en cuadrícula o lista.
 - **Porciones ajustables** con ×½, ×2 y ×3 y escalado exacto de fracciones (3 1/3 yemas a la mitad son 1 2/3, no 1,67). Ingredientes tachables.
-- **Modo cocinar inmersivo**: mise en place tachable, pasos en tipografía grande, deslizar para avanzar, ingredientes del paso resaltados, temporizadores detectados en el texto («hornea 30 minutos» o «reposa 1 hora y 30 minutos» → botón de temporizador), varios temporizadores a la vez con pausa, sonido y vibración, lectura en voz alta, comandos de voz con escucha continua y transcripción visible en pantalla («siguiente», «temporizador de diez minutos», «ingredientes», «ayuda»…) si tu navegador los soporta, pantalla que no se apaga y sesión guardada para continuar donde ibas.
+- **Modo cocinar inmersivo**: mise en place tachable, pasos en tipografía grande, deslizar para avanzar, ingredientes del paso resaltados, temporizadores detectados en el texto («hornea 30 minutos» o «reposa 1 hora y 30 minutos» → botón de temporizador), varios temporizadores a la vez con pausa, sonido y vibración, lectura en voz alta, comandos de voz opcionales (se activan en Ajustes tras comprobar la conexión; en línea usan el servicio de tu navegador y, si hay paquete en español, el reconocimiento en tu dispositivo) con transcripción visible en pantalla («siguiente», «temporizador de diez minutos», «ingredientes», «ayuda»…), pantalla que no se apaga y sesión guardada para continuar donde ibas.
 - **Lista de compras que se suma**: ingredientes de varias recetas en una sola lista; las cantidades compatibles se suman solas (200 g + 300 g de harina = 500 g; 1 kg + 500 g = 1 1/2 kg), tachables, con artículos a mano y opción de compartir lo que falta. Regenerar la compra del plan reemplaza lo pendiente, nunca lo duplica.
 - **Planificador semanal**: asigna recetas a cada día y genera la compra de toda la semana.
 - **Editor completo** con vista previa en vivo, pegado de recetas desde texto, foto por paso y cronómetros de la receta. El borrador se guarda solo en tu dispositivo: si cierras o recargas a mitad de escribir, al volver sigues donde ibas.
@@ -60,4 +60,4 @@ npm run check
 
 ---
 
-✦ Hecho con IA · Muse · Mi Recetario v7.2.4
+✦ Hecho con IA · Muse · Mi Recetario v7.3.0

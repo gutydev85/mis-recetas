@@ -1,4 +1,4 @@
-/* Mi Recetario v7.2.4 — tarjetas corregidas, historial, borrador
+/* Mi Recetario v7.3.0 — tarjetas corregidas, historial, borrador
    persistente y compras que se suman. Antes: rework completo (dashboard, plan semanal, compras
    global, conversor, estadísticas y modo cocinar inmersivo).
    El formato de respaldo sigue siendo 5.4 y los datos guardados por las
@@ -10,7 +10,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.2.4',
+  APP_VERSION: '7.3.0',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -19,7 +19,8 @@ const CONFIG = {
     autoRead: 'mr_cook_autoread', notifications: 'mr_notifications',
     portions: 'mr_portions', extras: 'mr_extras', theme: 'mr_theme',
     fontScale: 'mr_font_scale', activeTimers: 'mr_active_timers',
-    editorDraft: 'mr_editor_draft'
+    editorDraft: 'mr_editor_draft', voiceEnabled: 'mr_voice_enabled',
+    voiceMode: 'mr_voice_mode'
   },
   MAX_PHOTO_MB: 8, MAX_VIDEO_MB: 20,
   PHOTO_MAX_WIDTH: 1024, PHOTO_MAX_HEIGHT: 1024, PHOTO_QUALITY: 0.72
@@ -2357,7 +2358,18 @@ function viewSettings() {
   h += '<section class="card pad" style="margin-bottom:18px"><h2 style="font-family:var(--font-display);margin:0 0 6px">Cocina y avisos</h2>' +
     switchRow('sound', 'Sonidos', 'Avisos al terminar temporizadores y al guardar', sound) +
     switchRow('notifications', 'Notificaciones de temporizador', 'Aviso aunque cambies de app', notif) +
-    switchRow('autoread', 'Leer pasos en voz alta', 'Al avanzar en el modo cocinar. Con el micrófono puedes decir «siguiente», «temporizador de 10 minutos» o «ayuda».', autoRead) +
+    switchRow('autoread', 'Leer pasos en voz alta', 'Al avanzar en el modo cocinar.', autoRead) +
+    switchRow('voice', 'Comandos de voz',
+      'Servicio opcional del navegador: en línea, tu voz viaja a su proveedor (Google en Chrome, Microsoft en Edge) para reconocerla; si tu equipo tiene paquete en español, se usa sin salir del dispositivo. Al activarlo se comprueba la conexión.',
+      VoiceService.enabled()) +
+    (VoiceService.lastMessage
+      ? '<div class="note-box" style="margin:12px 0" role="status">' + esc(VoiceService.lastMessage) + '</div>'
+      : VoiceService.enabled()
+        ? '<p style="color:var(--text-3);font-size:.9rem;margin:10px 0 0">' +
+          (VoiceService.mode() === 'local'
+            ? 'Activo en tu dispositivo: tu voz no sale del equipo.'
+            : 'Activo en línea mediante el servicio de tu navegador.') + '</p>'
+        : '') +
     '</section>';
   h += '<section class="card pad" style="margin-bottom:18px"><h2 style="font-family:var(--font-display);margin:0 0 6px">Tus datos</h2>' +
     '<p style="color:var(--text-2);line-height:1.55;margin:0 0 6px">Guardado en: <strong>' + esc(backendLabel) + '</strong>. ' +
@@ -2555,6 +2567,106 @@ function parseVoiceCommand(rawText) {
   return null;
 }
 
+
+/* ================= Servicio de voz (opcional) =================
+   El reconocimiento puede ser un servicio EXTERNO del navegador: en la
+   nube tu voz viaja al proveedor (Google en Chrome, Microsoft en Edge).
+   Por eso viene desactivado y solo se activa desde Ajustes, donde antes
+   se comprueba que de verdad conecta. Si hay paquete en español en el
+   dispositivo, se usa ese y la voz no sale del equipo. */
+const VoiceService = {
+  lastMessage: '',
+  checking: false,
+  supported() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); },
+  enabled() { return lsGet(CONFIG.STORAGE_KEYS.voiceEnabled) === 'true'; },
+  mode() { return lsGet(CONFIG.STORAGE_KEYS.voiceMode) || ''; },
+  setEnabled(on, mode) {
+    lsSet(CONFIG.STORAGE_KEYS.voiceEnabled, String(!!on));
+    if (mode) lsSet(CONFIG.STORAGE_KEYS.voiceMode, mode);
+    if (!on) lsSet(CONFIG.STORAGE_KEYS.voiceMode, '');
+  },
+  langs() {
+    const langs = ['es-ES'];
+    if (/^es/i.test(navigator.language || '')) langs.push(navigator.language);
+    ['es-MX', 'es-419', 'es'].forEach(l => { if (!langs.includes(l)) langs.push(l); });
+    return langs;
+  },
+  async localLang(onStatus) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR || typeof SR.available !== 'function') return '';
+    for (const lang of this.langs()) {
+      try {
+        const opts = { langs: [lang], processLocally: true, quality: 'command' };
+        let status = await SR.available(opts);
+        if (status === 'downloadable' || status === 'downloading') {
+          if (onStatus) onStatus('Descargando el paquete de voz en español…');
+          status = (await SR.install(opts)) ? 'available' : 'unavailable';
+        }
+        if (status === 'available') return lang;
+      } catch (e) { /* probar siguiente idioma */ }
+    }
+    return '';
+  },
+  /* Sesión de prueba: conecta de verdad o devuelve el error. */
+  testSession(local, lang) {
+    return new Promise(resolve => {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const rec = new SR();
+      rec.lang = lang || 'es-MX';
+      rec.continuous = false;
+      rec.interimResults = false;
+      if ('processLocally' in rec) rec.processLocally = !!local;
+      try { rec.options = { langs: [rec.lang], processLocally: !!local, quality: 'command' }; }
+      catch (e) {}
+      let settled = false;
+      const finish = result => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { rec.onend = null; rec.onerror = null; rec.onresult = null; rec.stop(); }
+        catch (e) {}
+        resolve(result);
+      };
+      const timer = setTimeout(() => finish({ ok: true }), 6000);
+      rec.onresult = () => finish({ ok: true });
+      rec.onerror = e => {
+        if (e.error === 'no-speech' || e.error === 'aborted') finish({ ok: true });
+        else finish({ ok: false, error: e.error });
+      };
+      rec.onend = () => finish({ ok: true });
+      try { rec.start(); }
+      catch (e) { finish({ ok: false, error: 'start-failed' }); }
+    });
+  },
+  async probe(onStatus) {
+    if (!this.supported())
+      return { ok: false, message: 'Este navegador no soporta comandos de voz. Prueba en Chrome o Edge.' };
+    if (!window.isSecureContext)
+      return { ok: false, message: 'La voz necesita una conexión segura (HTTPS).' };
+    if (onStatus) onStatus('Comprobando la voz en tu dispositivo…');
+    const lang = await this.localLang(onStatus);
+    if (lang) {
+      const local = await this.testSession(true, lang);
+      if (local.ok)
+        return { ok: true, mode: 'local', lang,
+          message: 'Voz activada en tu dispositivo: tu voz no sale del equipo.' };
+    }
+    if (onStatus) onStatus('Comprobando la conexión con el servicio de voz…');
+    const remote = await this.testSession(false, 'es-MX');
+    if (remote.ok)
+      return { ok: true, mode: 'cloud', lang: 'es-MX',
+        message: 'Voz activada en línea: tu voz se envía al servicio de tu navegador para reconocerla.' };
+    const reasons = {
+      'network': 'tu navegador no alcanza su servicio de voz (error de red). Revisa tu conexión, VPN o antivirus.',
+      'not-allowed': 'no diste permiso de micrófono.',
+      'audio-capture': 'no se encontró micrófono.',
+      'service-not-allowed': 'el navegador bloqueó el reconocimiento de voz.'
+    };
+    return { ok: false,
+      message: 'No se pudo activar la voz: ' + (reasons[remote.error] || 'el servicio de voz no respondió.') };
+  }
+};
+
 /* ================= Modo cocinar ================= */
 const Cook = {
   active: false, recipeId: null, step: 0, portions: 4,
@@ -2703,10 +2815,12 @@ const Cook = {
         '<div class="cook-sub">' + this.portions + ' porciones' +
           (r.tiempoMinutos ? ' · ' + r.tiempoMinutos + ' min en total' : '') + '</div></div>' +
         '<button type="button" class="icon-btn" data-action="cook-read" aria-label="Leer el paso en voz alta">' + Icons.sound + '</button>' +
-        '<button type="button" class="icon-btn voice-btn' + (this.listening ? ' listening' : '') +
-          '" data-action="cook-voice" aria-label="' +
-          (this.listening ? 'Dejar de escuchar comandos de voz' : 'Escuchar comandos de voz') +
-          '" aria-pressed="' + this.listening + '">' + Icons.mic + '</button>' +
+        (VoiceService.enabled()
+          ? '<button type="button" class="icon-btn voice-btn' + (this.listening ? ' listening' : '') +
+            '" data-action="cook-voice" aria-label="' +
+            (this.listening ? 'Dejar de escuchar comandos de voz' : 'Escuchar comandos de voz') +
+            '" aria-pressed="' + this.listening + '">' + Icons.mic + '</button>'
+          : '') +
       '</div>' +
       '<div class="cook-progress" aria-hidden="true"><span style="width:' + progress + '%"></span></div>' +
       this.voiceBarHtml() +
@@ -3031,6 +3145,10 @@ const Cook = {
         '<span>' + esc(desc) + '</span></div>').join(''));
   },
   toggleListening() {
+    if (!VoiceService.enabled()) {
+      Toast.show('Activa los comandos de voz en Ajustes', Icons.warn);
+      return;
+    }
     if (this.listening) {
       this.stopListening();
       this.setVoiceStatus('Micrófono apagado', '', '', 2600);
@@ -3061,35 +3179,10 @@ const Cook = {
      error «network» en este equipo. Si no hay paquete en español, cae
      al reconocimiento remoto de siempre. */
   async prepareVoice() {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    this.voiceLocal = false;
-    if (SR && typeof SR.available === 'function') {
-      const langs = [];
-      if (/^es/i.test(navigator.language || '')) langs.push(navigator.language);
-      ['es-ES', 'es-MX', 'es-419', 'es'].forEach(l => { if (!langs.includes(l)) langs.push(l); });
-      for (const lang of langs) {
-        if (!this.listening || !this.active) return;
-        try {
-          const opts = { langs: [lang], processLocally: true, quality: 'command' };
-          let status = await SR.available(opts);
-          if (status === 'downloadable' || status === 'downloading') {
-            this.setVoiceStatus('Descargando el paquete de voz en español…', '', '');
-            const ok = await SR.install(opts);
-            status = ok ? 'available' : 'unavailable';
-          }
-          if (status === 'available') {
-            this.voiceLocal = true;
-            this.voiceLang = lang;
-            break;
-          }
-        } catch (e) { /* seguir con el siguiente idioma / remoto */ }
-      }
-    }
-    if (!this.listening || !this.active) return;
+    this.voiceLocal = VoiceService.mode() === 'local';
+    this.voiceLang = this.voiceLocal ? 'es-ES' : 'es-MX';
     if (this.voiceLocal)
       this.setVoiceStatus('Escuchando en tu dispositivo… di «ayuda»', '', '');
-    else if (SR && typeof SR.available === 'function')
-      this.setVoiceStatus('Voz en el dispositivo no disponible; probando en línea…', '', '');
     this.startRecognition();
   },
   startRecognition() {
@@ -3795,6 +3888,26 @@ async function handleActionClick(e) {
       const now = el.getAttribute('aria-checked') === 'true';
       if (key === 'sound') AudioEngine.enabled = !now;
       if (key === 'autoread') lsSet(CONFIG.STORAGE_KEYS.autoRead, String(!now));
+      if (key === 'voice') {
+        if (now) {
+          VoiceService.setEnabled(false);
+          VoiceService.lastMessage = 'Comandos de voz desactivados.';
+          if (Cook.listening) Cook.stopListening();
+        } else if (!VoiceService.checking) {
+          VoiceService.checking = true;
+          VoiceService.lastMessage = 'Comprobando la conexión de voz…';
+          render();
+          const result = await VoiceService.probe(msg => {
+            VoiceService.lastMessage = msg;
+            render();
+          });
+          VoiceService.checking = false;
+          VoiceService.setEnabled(result.ok, result.mode);
+          VoiceService.lastMessage = result.message;
+          Toast.show(result.ok ? 'Comandos de voz activados' : 'No se pudo activar la voz',
+            result.ok ? Icons.check : Icons.warn);
+        }
+      }
       if (key === 'notifications') {
         if (!now && 'Notification' in window) {
           const perm = await Notification.requestPermission().catch(() => 'denied');
@@ -4014,6 +4127,7 @@ window.App = {
   state: State, storage: Storage, dataIO: DataIO, timers: Timers, cook: Cook,
   scaleIngredientsText, parseQuantity, formatQty, detectStepTimers,
   parseShoppingLine, formatShoppingLine, mergeShoppingLine, parseVoiceCommand,
+  voiceEnabled: () => VoiceService.enabled(),
   addIngredientsToShopping, parseRoute, routeHash, recipeCardHtml,
   goView, openRecipe, version: CONFIG.APP_VERSION, backupVersion: CONFIG.VERSION
 };
