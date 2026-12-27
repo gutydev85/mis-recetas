@@ -62,7 +62,7 @@ const App = loadApp();
 const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 
 test('versión de la app', () => {
-  assert.equal(App.version, '7.3.0');
+  assert.equal(App.version, '7.3.1');
   assert.equal(App.backupVersion, 5.4);
 });
 
@@ -235,4 +235,11 @@ test('voz opcional: desactivada por defecto y con comprobación al activar', () 
   assert.match(src, /switchRow\('voice', 'Comandos de voz'/);
   assert.match(src, /No se pudo activar la voz/);
   assert.match(src, /async probe\(onStatus\)/);
+});
+
+test('voz: el permiso de micrófono se pide dentro del toque', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(src, /getUserMedia\(\{ audio: true \}\)/);
+  assert.match(src, /const micPromise = this\.requestMic\(\);/);
+  assert.match(src, /falta el permiso de micrófono/);
 });

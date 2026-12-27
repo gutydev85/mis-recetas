@@ -1,4 +1,4 @@
-/* Mi Recetario v7.3.0 — tarjetas corregidas, historial, borrador
+/* Mi Recetario v7.3.1 — tarjetas corregidas, historial, borrador
    persistente y compras que se suman. Antes: rework completo (dashboard, plan semanal, compras
    global, conversor, estadísticas y modo cocinar inmersivo).
    El formato de respaldo sigue siendo 5.4 y los datos guardados por las
@@ -10,7 +10,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.3.0',
+  APP_VERSION: '7.3.1',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -2638,11 +2638,29 @@ const VoiceService = {
       catch (e) { finish({ ok: false, error: 'start-failed' }); }
     });
   },
+  async requestMic() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+      return { ok: true }; // navegadores viejos: el reconocimiento pedirá permiso
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(t => t.stop());
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e && e.name };
+    }
+  },
   async probe(onStatus) {
+    const micPromise = this.requestMic();
     if (!this.supported())
       return { ok: false, message: 'Este navegador no soporta comandos de voz. Prueba en Chrome o Edge.' };
     if (!window.isSecureContext)
       return { ok: false, message: 'La voz necesita una conexión segura (HTTPS).' };
+    if (onStatus) onStatus('Pidiendo permiso de micrófono…');
+    const mic = await micPromise;
+    if (!mic.ok)
+      return { ok: false, message: 'No se pudo activar la voz: falta el permiso de micrófono. ' +
+        'Toca el candado o los ajustes del sitio en tu navegador y permite el micrófono para esta página; ' +
+        'si la app está instalada, revisa también los permisos de la app en tu celular.' };
     if (onStatus) onStatus('Comprobando la voz en tu dispositivo…');
     const lang = await this.localLang(onStatus);
     if (lang) {
@@ -3166,13 +3184,23 @@ const Cook = {
       this.setVoiceStatus('La voz necesita una conexión segura (HTTPS).', '', '', 6000);
       return;
     }
+    const micPromise = VoiceService.requestMic();
     this.listening = true;
     this.voiceRestarts = 0;
     this.voiceFailures = 0;
     this.voiceLastError = '';
     this.setVoiceStatus('Pidiendo el micrófono…', '', '');
     this.render();
-    this.prepareVoice();
+    micPromise.then(mic => {
+      if (!this.listening || !this.active) return;
+      if (!mic.ok) {
+        this.listening = false;
+        this.setVoiceStatus('Sin permiso de micrófono. Permítelo en los ajustes del sitio de tu navegador.', '', '', 8000);
+        this.render();
+        return;
+      }
+      this.prepareVoice();
+    });
   },
   /* Primero intenta reconocimiento EN el dispositivo (Chrome 139+): no
      depende del servicio en la nube de Google, que es el que devuelve
@@ -3896,11 +3924,12 @@ async function handleActionClick(e) {
         } else if (!VoiceService.checking) {
           VoiceService.checking = true;
           VoiceService.lastMessage = 'Comprobando la conexión de voz…';
-          render();
-          const result = await VoiceService.probe(msg => {
+          const probing = VoiceService.probe(msg => {
             VoiceService.lastMessage = msg;
             render();
           });
+          render();
+          const result = await probing;
           VoiceService.checking = false;
           VoiceService.setEnabled(result.ok, result.mode);
           VoiceService.lastMessage = result.message;
