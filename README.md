@@ -1,4 +1,4 @@
-# Mi Recetario v7.2.1
+# Mi Recetario v7.2.2
 
 ✦ **Hecho con IA · Muse** — esta app fue construida con ayuda de inteligencia artificial (Muse).
 
@@ -60,4 +60,4 @@ npm run check
 
 ---
 
-✦ Hecho con IA · Muse · Mi Recetario v7.2.1
+✦ Hecho con IA · Muse · Mi Recetario v7.2.2

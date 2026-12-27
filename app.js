@@ -1,4 +1,4 @@
-/* Mi Recetario v7.2.1 — tarjetas corregidas, historial, borrador
+/* Mi Recetario v7.2.2 — tarjetas corregidas, historial, borrador
    persistente y compras que se suman. Antes: rework completo (dashboard, plan semanal, compras
    global, conversor, estadísticas y modo cocinar inmersivo).
    El formato de respaldo sigue siendo 5.4 y los datos guardados por las
@@ -10,7 +10,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.2.1',
+  APP_VERSION: '7.2.2',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -2562,6 +2562,7 @@ const Cook = {
   recognition: null, listening: false, startedAt: 0,
   voiceHeard: '', voiceStatus: '', voiceAction: '',
   voiceClearTimer: null, voiceRestartTimer: null, voiceRestarts: 0,
+  voiceFailures: 0, voiceLastError: '',
   speaking: false, spokenText: '', lastVoiceAt: 0, lastVoiceText: '',
   get recipe() { return recipeById(this.recipeId); },
   steps() {
@@ -3049,6 +3050,8 @@ const Cook = {
     }
     this.listening = true;
     this.voiceRestarts = 0;
+    this.voiceFailures = 0;
+    this.voiceLastError = '';
     this.setVoiceStatus('Pidiendo el micrófono…', '', '');
     this.render();
     this.startRecognition();
@@ -3058,13 +3061,15 @@ const Cook = {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return;
     const rec = new SR();
-    rec.lang = 'es-MX';
-    rec.continuous = true;
+    rec.lang = /^es/i.test(navigator.language || '') ? navigator.language : 'es-MX';
+    // Sesiones cortas que se relanzan: con continuous=true Chrome devuelve
+    // error «network» en bucle en muchos equipos aunque haya internet.
+    rec.continuous = false;
     rec.interimResults = true;
-    rec.maxAlternatives = 5;
+    rec.maxAlternatives = 3;
     rec.onstart = () => {
-      this.voiceRestarts = 0;
-      this.setVoiceStatus('Escuchando… di «ayuda» para ver comandos', '', '');
+      if (!this.voiceLastError)
+        this.setVoiceStatus('Escuchando… di «ayuda» para ver comandos', '', '');
       const btn = document.querySelector('[data-action="cook-voice"]');
       if (btn) { btn.classList.add('listening'); btn.setAttribute('aria-pressed', 'true'); }
     };
@@ -3072,6 +3077,9 @@ const Cook = {
       if (!this.voiceHeard) this.setVoiceStatus('Te escucho…', '', '');
     };
     rec.onresult = e => {
+      this.voiceFailures = 0;
+      this.voiceRestarts = 0;
+      this.voiceLastError = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const result = e.results[i];
         const alternatives = Array.from(result).map(a => (a.transcript || '').trim())
@@ -3114,10 +3122,24 @@ const Cook = {
         'not-allowed': 'Sin permiso de micrófono no hay comandos de voz. Actívalo en el navegador.',
         'service-not-allowed': 'El navegador bloqueó el reconocimiento de voz.',
         'audio-capture': 'No se encontró micrófono.',
-        'network': 'La voz necesita conexión en este navegador; reintentando…',
-        'no-speech': 'No escuché nada; sigue hablando cuando quieras.',
+        'network': 'Chrome no alcanza su servicio de voz (error de red). Revisa tu conexión o VPN y vuelve a tocar el micrófono.',
+        'no-speech': '',
         'aborted': ''
       };
+      if (e.error === 'network') {
+        this.voiceFailures++;
+        this.voiceLastError = 'network';
+        if (this.voiceFailures >= 4) {
+          this.listening = false;
+          this.setVoiceStatus(messages.network, '', '', 9000);
+          this.render();
+        } else {
+          this.setVoiceStatus(
+            'Sin conexión con el servicio de voz de Chrome; reintentando (' +
+            this.voiceFailures + '/4)…', '', '');
+        }
+        return;
+      }
       if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) {
         this.listening = false;
         this.setVoiceStatus(messages[e.error], '', '', 7000);
@@ -3132,7 +3154,9 @@ const Cook = {
       // Chrome corta la escucha sola cada cierto tiempo: reanudar con pausa
       // creciente para no entrar en un bucle de reinicios.
       this.voiceRestarts++;
-      const delay = Math.min(350 * this.voiceRestarts, 3000);
+      const delay = this.voiceLastError === 'network'
+        ? Math.min(1200 * this.voiceFailures, 5000)
+        : 300;
       clearTimeout(this.voiceRestartTimer);
       this.voiceRestartTimer = setTimeout(() => this.startRecognition(), delay);
     };

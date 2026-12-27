@@ -62,7 +62,7 @@ const App = loadApp();
 const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 
 test('versión de la app', () => {
-  assert.equal(App.version, '7.2.1');
+  assert.equal(App.version, '7.2.2');
   assert.equal(App.backupVersion, 5.4);
 });
 
@@ -212,4 +212,12 @@ test('todas las tarjetas de una lista son clicables, no solo la primera', () => 
     assert.match(html, new RegExp('data-action="open-recipe" data-id="r' + (i + 1) + '"'));
     assert.match(html, /class="card-link"/);
   });
+});
+
+test('voz: sesiones cortas y error de red visible, sin bucle continuo', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(src, /rec\.continuous = false/);
+  assert.doesNotMatch(src, /rec\.continuous = true/);
+  assert.match(src, /voiceFailures >= 4/);
+  assert.match(src, /Sin conexión con el servicio de voz de Chrome/);
 });
