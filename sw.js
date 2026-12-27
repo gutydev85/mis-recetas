@@ -1,11 +1,11 @@
-/* Mi Recetario — service worker v20 (app v7.4.0)
+/* Mi Recetario — service worker v21 (app v7.4.1)
    - Funciona también servido desde una subcarpeta (usa rutas relativas al scope).
    - No se activa solo: espera a que el usuario acepte la actualización,
      para no recargar la app a mitad de una receta.
    - La cáscara de la app va network-first con respaldo en caché;
      las fuentes de Google se guardan al primer uso para el modo offline. */
-const CACHE_NAME = 'mi-recetario-v20';
-const RUNTIME_CACHE = 'mi-recetario-runtime-v20';
+const CACHE_NAME = 'mi-recetario-v21';
+const RUNTIME_CACHE = 'mi-recetario-runtime-v21';
 const FONT_CACHE = 'mi-recetario-fonts'; // estable: sobrevive a las actualizaciones
 const APP_FILES = [
   './',

@@ -62,7 +62,7 @@ const App = loadApp();
 const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 
 test('versión de la app', () => {
-  assert.equal(App.version, '7.4.0');
+  assert.equal(App.version, '7.4.1');
   assert.equal(App.backupVersion, 5.4);
 });
 
@@ -326,14 +326,55 @@ test('repetir plan: semana ISO anterior desde el historial', () => {
 
 test('nube opcional: apagada por defecto y solo en Ajustes', () => {
   const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
-  assert.equal(App.cloud.configured(), false);
   assert.equal(App.cloud.signedIn(), false);
   assert.match(src, /Nube \(opcional\)/);
   assert.match(src, /drive\.appdata/);
   assert.match(src, /appDataFolder/);
   assert.match(src, /mi-recetario-backup\.json/);
-  // El script de Google solo se carga al iniciar sesión, nunca al abrir.
+  // El script de Google solo se carga al iniciar sesión o renovar la
+  // sesión recordada, nunca para quien no activó la nube.
   assert.equal((src.match(/accounts\.google\.com\/gsi\/client/g) || []).length, 1);
   assert.doesNotMatch(src, /localStorage\.setItem\([^)]*token/i);
-  assert.match(src, /Falta configurarla/);
+  assert.doesNotMatch(src, /lsSet\([^)]*token/i);
+});
+
+test('nube: Client ID integrado por defecto y override propio', () => {
+  assert.equal(App.defaultCloudClientId,
+    '386539458898-orbeg52m1dprsckun7fbad8pb6ervmh9.apps.googleusercontent.com');
+  assert.equal(App.cloud.customClientId(), '');
+  assert.equal(App.cloud.clientId(), App.defaultCloudClientId);
+  assert.equal(App.cloud.configured(), true);
+});
+
+test('nube: recordar sesión guarda solo el correo, nunca tokens', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.equal(App.cloud.remember(), false);
+  assert.equal(App.cloud.hint(), '');
+  App.cloud.email = 'persona@example.com';
+  App.cloud.setRemember(true);
+  assert.equal(App.cloud.remember(), true);
+  assert.equal(App.cloud.hint(), 'persona@example.com');
+  App.cloud.setRemember(false);
+  assert.equal(App.cloud.hint(), '');
+  App.cloud.email = '';
+  assert.match(src, /mr_cloud_remember/);
+  assert.match(src, /mr_cloud_hint/);
+  assert.match(src, /trySilentSignIn/);
+  assert.match(src, /openid email/);
+});
+
+test('nube: guardado automático apagado por defecto, con debounce', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.equal(App.cloud.autoEnabled(), false);
+  assert.equal(App.cloud.AUTO_DELAY_MS, 8000);
+  // Sin activar o sin sesión, programar no hace nada.
+  assert.equal(App.cloud.scheduleAutoSave(), false);
+  App.cloud.setAuto(true);
+  assert.equal(App.cloud.autoEnabled(), true);
+  assert.equal(App.cloud.scheduleAutoSave(), false); // sigue sin sesión
+  App.cloud.setAuto(false);
+  assert.equal(App.cloud.autoEnabled(), false);
+  assert.match(src, /Guardado automático en la nube/);
+  assert.match(src, /Mantener sesión iniciada/);
+  assert.match(src, /onDataSaved = \(\) => CloudDrive\.scheduleAutoSave\(\)/);
 });

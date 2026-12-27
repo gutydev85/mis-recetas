@@ -1,4 +1,4 @@
-# Mi Recetario v7.4.0
+# Mi Recetario v7.4.1
 
 ✦ **Hecho con IA · Muse** — esta app fue construida con ayuda de inteligencia artificial (Muse).
 
@@ -23,14 +23,14 @@ Tu recetario personal en el navegador: guarda tus recetas, ajusta las porciones 
 - **«¿Qué puedo cocinar con…?»**: en Recetas escribes los ingredientes que tienes (pollo, limón, ajo) y la app ordena tus recetas por cuántos de esos usan, sin importar acentos.
 - **Compras por pasillo**: la lista se agrupa sola en frutas y verduras, carnes y pescados, lácteos y huevos, panadería, despensa, congelados y otros; compartir también va agrupado.
 - **Repetir la semana anterior**: el planificador guarda cada semana y con un botón copias la anterior a la actual, lista para generar su compra.
-- **Nube opcional (Google Drive)**: solo aparece en Ajustes y viene apagada. Si pegas tu Client ID de Google e inicias sesión, tu respaldo se guarda en la carpeta privada `appDataFolder` de **tu** Drive para sincronizar celular y computadora, con confirmación antes de bajar o de reemplazar una copia más nueva. Sin activarla no se carga nada de Google y todo sigue local; tu sesión nunca se guarda en el dispositivo.
+- **Nube opcional (Google Drive)**: solo aparece en Ajustes y viene apagada. La app ya trae el Client ID integrado, así que solo inicias sesión con **tu** cuenta de Google: tu respaldo se guarda en la carpeta privada `appDataFolder` de **tu** Drive para sincronizar celular y computadora. El proyecto de Google Cloud solo identifica a la app; cada persona usa su propia cuenta y su propio Drive, y nadie ve las recetas de nadie. Quien quiera puede pegar su propio Client ID en Ajustes. Con **«Mantener sesión iniciada»** la app intenta recuperar tu sesión al abrir, como YouTube (solo guarda tu correo en el dispositivo, nunca tu contraseña ni tu sesión). Con **«Guardado automático en la nube»** cada cambio se sube solo unos segundos después; si otro dispositivo cambió la copia, no la sobrescribe y te pide sincronizar manualmente. Sin activarla no se carga nada de Google y todo sigue local.
 - **PWA instalable**: se añade a la pantalla de inicio, funciona offline y avisa cuando hay una versión nueva (solo actualiza si tú aceptas).
 - **Navegación de verdad**: el botón atrás del celular vuelve a la vista anterior, recargar conserva dónde estabas y cada receta tiene su enlace (`#/receta/…`). Las tarjetas se ven compactas en celular (dos por fila) y en computadora, y toda la tarjeta es tocable.
 
 ## Privacidad: tus datos no salen de aquí (salvo que tú actives la nube)
 
 - Sin anuncios ni analíticas. Las recetas, fotos, intentos y notas se guardan en el navegador de tu dispositivo (IndexedDB) o, si lo activas en computadora, en una carpeta que tú elijas.
-- La nube es **opcional y apagada por defecto**: solo existe en Ajustes → «Nube (opcional)». Si la activas con tu Client ID e inicias sesión, el respaldo (formato 5.4, con papelera e historial de plan en `extras`) se sube a la carpeta privada `appDataFolder` de tu propio Google Drive. El token de sesión vive solo en memoria y se pierde al cerrar la app; nunca se guarda en el dispositivo.
+- La nube es **opcional y apagada por defecto**: solo existe en Ajustes → «Nube (opcional)». Si inicias sesión con tu cuenta de Google, el respaldo (formato 5.4, con papelera e historial de plan en `extras`) se sube a la carpeta privada `appDataFolder` de tu propio Google Drive; el Client ID integrado solo identifica a la app y cada persona usa su cuenta y su Drive. El token de sesión vive solo en memoria y nunca se guarda en el dispositivo; «Mantener sesión iniciada» guarda únicamente tu correo para intentar renovar la sesión en silencio al abrir (depende de la sesión de Google de tu navegador).
 - Este repositorio es público y **no contiene datos personales de nadie**: el código viene sin recetas. Tu respaldo se importa manualmente en tu dispositivo.
 - La única conexión externa es la descarga de las tipografías de Google Fonts la primera vez (después quedan en caché para uso offline). Si un respaldo trae fotos enlazadas por HTTPS, esas imágenes se cargan de su servidor sin enviar tu dirección de la app (referrer desactivado).
 
@@ -67,4 +67,4 @@ npm run check
 
 ---
 
-✦ Hecho con IA · Muse · Mi Recetario v7.4.0
+✦ Hecho con IA · Muse · Mi Recetario v7.4.1

@@ -1,4 +1,5 @@
-/* Mi Recetario v7.4.0 — papelera, compras por pasillo, plan que se
+/* Mi Recetario v7.4.1 — nube con sesión recordada y guardado
+   automático. Antes: papelera, compras por pasillo, plan que se
    repite y nube opcional en Google Drive. Antes: tarjetas corregidas, historial, borrador
    persistente y compras que se suman. Antes: rework completo (dashboard, plan semanal, compras
    global, conversor, estadísticas y modo cocinar inmersivo).
@@ -12,7 +13,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.4.0',
+  APP_VERSION: '7.4.1',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -23,12 +24,19 @@ const CONFIG = {
     fontScale: 'mr_font_scale', activeTimers: 'mr_active_timers',
     editorDraft: 'mr_editor_draft', voiceEnabled: 'mr_voice_enabled',
     voiceMode: 'mr_voice_mode', backupSnooze: 'mr_backup_snooze_until',
-    cloudClientId: 'mr_cloud_client_id', cloudLastSync: 'mr_cloud_last_sync'
+    cloudClientId: 'mr_cloud_client_id', cloudLastSync: 'mr_cloud_last_sync',
+    cloudRemember: 'mr_cloud_remember', cloudHint: 'mr_cloud_hint',
+    cloudAuto: 'mr_cloud_auto'
   },
   MAX_PHOTO_MB: 8, MAX_VIDEO_MB: 20,
   PHOTO_MAX_WIDTH: 1024, PHOTO_MAX_HEIGHT: 1024, PHOTO_QUALITY: 0.72
 };
 const AI_CREDIT = '✦ Hecho con IA · Muse';
+/* Client ID público integrado: solo identifica a la app ante Google.
+   Cada persona inicia sesión con SU cuenta y el respaldo vive en SU
+   Drive; quien quiera puede usar su propio Client ID en Ajustes. */
+const DEFAULT_CLOUD_CLIENT_ID =
+  '386539458898-orbeg52m1dprsckun7fbad8pb6ervmh9.apps.googleusercontent.com';
 const DAYS = [
   ['lunes', 'Lunes'], ['martes', 'Martes'], ['miercoles', 'Miércoles'],
   ['jueves', 'Jueves'], ['viernes', 'Viernes'], ['sabado', 'Sábado'], ['domingo', 'Domingo']
@@ -110,6 +118,18 @@ function formatTime(totalSeconds) {
 function fmtDate(iso) {
   const d = new Date(iso);
   return isNaN(d) ? '' : d.toLocaleDateString('es-MX', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+function fmtDateTime(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return fmtDate(iso) + ', ' + hh + ':' + mm;
+}
+function fmtClock(date) {
+  const d = date instanceof Date ? date : new Date(date);
+  return String(d.getHours()).padStart(2, '0') + ':' +
+    String(d.getMinutes()).padStart(2, '0');
 }
 /* Solo medios seguros como src (bloquea javascript: y rupturas de atributo). */
 function safeMediaSrc(src) {
@@ -597,6 +617,7 @@ const FileStorage = (() => {
 })();
 
 /* ================= Almacenamiento principal ================= */
+let onDataSaved = null; // la nube opcional se engancha aquí
 const Storage = {
   _queue: Promise.resolve(), _quotaWarned: false,
   snapshot() {
@@ -689,11 +710,17 @@ const Storage = {
       lsSet(CONFIG.STORAGE_KEYS.attempts, JSON.stringify(snap.attempts));
       lsSet(CONFIG.STORAGE_KEYS.notes, JSON.stringify(snap.notes));
       lsSet(CONFIG.STORAGE_KEYS.extras, JSON.stringify(snap.extras));
+      if (onDataSaved) onDataSaved();
       return true;
     } catch (e) { return false; }
   },
   save() {
-    if (FileStorage.active) { State.backend = 'folder'; return FileStorage.save(); }
+    if (FileStorage.active) {
+      State.backend = 'folder';
+      const done = FileStorage.save();
+      if (onDataSaved) onDataSaved();
+      return done;
+    }
     const snap = clone(this.snapshot());
     this._queue = this._queue.then(async () => {
       if (State.backend === 'idb') {
@@ -720,6 +747,7 @@ const Storage = {
       }
       return ok;
     });
+    if (onDataSaved) onDataSaved();
     return this._queue;
   },
   saveDebounced: null, // se asigna tras definir debounce de guardado
@@ -2489,14 +2517,35 @@ function bindConverter() {
 
 
 /* ================= Nube opcional: Google Drive =================
-   Apagada por defecto y solo visible en Ajustes. Sin Client ID no se
+   Apagada por defecto y solo visible en Ajustes. Sin activarla no se
    carga ningún script de Google ni sale nada del dispositivo. El token
-   vive solo en memoria: nunca se guarda en localStorage. */
+   vive solo en memoria: nunca se guarda en localStorage. «Mantener
+   sesión» guarda solo el correo (login_hint) para intentar renovar en
+   silencio al abrir; Google no da refresh token en el navegador, así
+   que la renovación depende de la sesión de Google del navegador. */
 const CloudDrive = {
-  token: null, expiresAt: 0, tokenClient: null, busy: false,
+token: null, expiresAt: 0, busy: false, tokenClient: null,
+  email: '', autoStatus: '', autoTimer: null, autoBusy: false,
+  autoConflict: false, suppressAuto: false, AUTO_DELAY_MS: 8000,
   lastMessage: '', fileName: 'mi-recetario-backup.json',
-  clientId() { return (lsGet(CONFIG.STORAGE_KEYS.cloudClientId) || '').trim(); },
+  customClientId() { return (lsGet(CONFIG.STORAGE_KEYS.cloudClientId) || '').trim(); },
+  clientId() { return this.customClientId() || DEFAULT_CLOUD_CLIENT_ID; },
   configured() { return !!this.clientId(); },
+  remember() { return lsGet(CONFIG.STORAGE_KEYS.cloudRemember) === 'true'; },
+  setRemember(on) {
+    lsSet(CONFIG.STORAGE_KEYS.cloudRemember, String(!!on));
+    if (on && this.email) lsSet(CONFIG.STORAGE_KEYS.cloudHint, this.email);
+    if (!on) lsDel(CONFIG.STORAGE_KEYS.cloudHint);
+  },
+  hint() { return (lsGet(CONFIG.STORAGE_KEYS.cloudHint) || '').trim(); },
+  autoEnabled() { return lsGet(CONFIG.STORAGE_KEYS.cloudAuto) === 'true'; },
+  setAuto(on) {
+    lsSet(CONFIG.STORAGE_KEYS.cloudAuto, String(!!on));
+    if (!on) {
+      clearTimeout(this.autoTimer); this.autoTimer = null;
+      this.autoStatus = ''; this.autoConflict = false;
+    }
+  },
   signedIn() { return !!this.token && Date.now() < this.expiresAt; },
   lastSync() { return lsGet(CONFIG.STORAGE_KEYS.cloudLastSync) || ''; },
   loadGis() {
@@ -2512,19 +2561,19 @@ const CloudDrive = {
       document.head.appendChild(script);
     });
   },
-  async signIn() {
-    if (!this.configured())
-      throw new Error('Falta configurar tu Client ID de Google en Ajustes → Nube (opcional).');
-    await this.loadGis();
+  requestToken(opts) {
+    opts = opts || {};
     return new Promise((resolve, reject) => {
       this.tokenClient = google.accounts.oauth2.initTokenClient({
         client_id: this.clientId(),
-        scope: 'https://www.googleapis.com/auth/drive.appdata',
+        // drive.appdata: carpeta privada de la app. openid+email: solo
+        // para saber qué correo inició sesión (mostrarlo y recordarlo).
+        scope: 'openid email https://www.googleapis.com/auth/drive.appdata',
+        hint: opts.hint || undefined,
         callback: resp => {
           if (resp && resp.access_token) {
             this.token = resp.access_token;
             this.expiresAt = Date.now() + ((resp.expires_in || 3600) - 60) * 1000;
-            this.lastMessage = 'Sesión iniciada con Google Drive.';
             resolve(true);
           } else {
             reject(new Error('Google no concedió el acceso. Inténtalo de nuevo.'));
@@ -2533,15 +2582,54 @@ const CloudDrive = {
         error_callback: err => reject(new Error(
           'No se pudo iniciar sesión con Google' +
           (err && err.type ? ' (' + err.type + ')' : '') +
-          '. Revisa el Client ID y que esta dirección esté autorizada en tu proyecto de Google.'))
+          '. Revisa el Client ID y que esta dirección esté autorizada en el proyecto de Google.'))
       });
-      this.tokenClient.requestAccessToken({ prompt: '' });
+      this.tokenClient.requestAccessToken({ prompt: opts.prompt || '' });
     });
+  },
+  async fetchEmail() {
+    try {
+      const res = await fetch('https://openidconnect.googleapis.com/v1/userinfo',
+        { headers: { Authorization: 'Bearer ' + this.token } });
+      if (!res.ok) return '';
+      const data = await res.json();
+      this.email = typeof data.email === 'string' ? data.email : '';
+      if (this.email && this.remember())
+        lsSet(CONFIG.STORAGE_KEYS.cloudHint, this.email);
+      return this.email;
+    } catch (e) { return ''; }
+  },
+  async signIn() {
+    await this.loadGis();
+    await this.requestToken({ prompt: '', hint: this.hint() });
+    await this.fetchEmail();
+    this.lastMessage = 'Sesión iniciada con Google Drive' +
+      (this.email ? ' (' + this.email + ')' : '') + '.';
+    return true;
+  },
+  /* Al abrir la app, si «Mantener sesión» está activo: renovar en
+     silencio. Si Google pide interacción, se queda sin sesión y sin
+     errores molestos; la persona inicia sesión cuando quiera. */
+  async trySilentSignIn() {
+    if (!this.remember() || !this.hint() || this.signedIn()) return false;
+    try {
+      await this.loadGis();
+      await this.requestToken({ prompt: '', hint: this.hint() });
+      await this.fetchEmail();
+      if (!this.email) this.email = this.hint();
+      this.lastMessage = 'Sesión restaurada (' + this.email + ').';
+      return true;
+    } catch (e) {
+      this.token = null; this.expiresAt = 0;
+      return false;
+    }
   },
   signOut() {
     if (this.token && window.google && google.accounts && google.accounts.oauth2)
       google.accounts.oauth2.revoke(this.token, () => {});
-    this.token = null; this.expiresAt = 0;
+    this.token = null; this.expiresAt = 0; this.email = '';
+    lsDel(CONFIG.STORAGE_KEYS.cloudHint);
+    clearTimeout(this.autoTimer); this.autoTimer = null; this.autoStatus = '';
     this.lastMessage = 'Sesión cerrada. Tu recetario sigue en este dispositivo.';
   },
   async api(url, opts) {
@@ -2551,7 +2639,7 @@ const CloudDrive = {
       { Authorization: 'Bearer ' + this.token });
     const res = await fetch(url, opts);
     if (res.status === 401) {
-      this.token = null; this.expiresAt = 0;
+      this.token = null; this.expiresAt = 0; this.email = '';
       throw new Error('Tu sesión de Google venció. Inicia sesión otra vez.');
     }
     if (!res.ok) {
@@ -2574,8 +2662,15 @@ const CloudDrive = {
     const last = Date.parse(this.lastSync());
     return isNaN(last) || Date.parse(remote.modifiedTime) > last + 1000;
   },
-  async upload(force) {
+  async upload(force, auto) {
     const remote = await this.findRemote();
+    if (remote && this.remoteIsNewer(remote) && auto) {
+      // Otro dispositivo cambió la copia: no sobrescribir en silencio.
+      this.autoConflict = true;
+      this.autoStatus = 'Conflicto: hay una copia más nueva en Drive (' +
+        fmtDateTime(remote.modifiedTime) + '). Sincroniza manualmente en Ajustes.';
+      return false;
+    }
     if (remote && this.remoteIsNewer(remote) && !force) {
       const go = await Modal.confirm('Hay una copia más nueva en Drive',
         'El respaldo de Drive es del ' + fmtDate(remote.modifiedTime) +
@@ -2602,9 +2697,37 @@ const CloudDrive = {
     const saved = await res.json();
     lsSet(CONFIG.STORAGE_KEYS.cloudLastSync, saved.modifiedTime || new Date().toISOString());
     lsSet(CONFIG.STORAGE_KEYS.lastExport, new Date().toISOString());
+    this.autoConflict = false;
     this.lastMessage = 'Respaldo subido a tu Google Drive (' +
       State.recipes.length + ' recetas).';
     return true;
+  },
+  /* Guardado automático: debounce tras cada guardado local. */
+  scheduleAutoSave() {
+    if (!this.autoEnabled() || !this.signedIn() || this.suppressAuto)
+      return false;
+    clearTimeout(this.autoTimer);
+    this.autoStatus = 'Guardando en la nube…';
+    this.autoTimer = setTimeout(() => { this.runAutoSave(); }, this.AUTO_DELAY_MS);
+    return true;
+  },
+  async runAutoSave() {
+    this.autoTimer = null;
+    if (!this.autoEnabled() || !this.signedIn() || this.suppressAuto) return;
+    if (this.busy || this.autoBusy) { this.scheduleAutoSave(); return; }
+    this.autoBusy = true;
+    this.autoStatus = 'Guardando en la nube…';
+    if (State.view === 'settings') render();
+    try {
+      const ok = await this.upload(false, true);
+      if (ok) this.autoStatus = 'Guardado ' + fmtClock(new Date());
+    } catch (err) {
+      this.autoStatus = 'Error al guardar automáticamente: ' +
+        (err.message || 'revisa tu conexión.');
+    } finally {
+      this.autoBusy = false;
+      if (State.view === 'settings') render();
+    }
   },
   async download() {
     const remote = await this.findRemote();
@@ -2623,7 +2746,11 @@ const CloudDrive = {
     catch (err) {
       throw new Error('El respaldo de Drive no es válido: ' + (err.message || 'archivo dañado'));
     }
-    const ok = await DataIO.applyImport(clean);
+    clearTimeout(this.autoTimer); this.autoTimer = null;
+    this.suppressAuto = true;
+    let ok;
+    try { ok = await DataIO.applyImport(clean); }
+    finally { this.suppressAuto = false; }
     if (!ok) throw new Error('No se pudo aplicar el respaldo: espacio lleno. Tus datos quedaron como estaban.');
     lsSet(CONFIG.STORAGE_KEYS.cloudLastSync, remote.modifiedTime);
     this.lastMessage = 'Respaldo de Drive aplicado: ' + clean.recipes.length + ' recetas.';
@@ -2636,26 +2763,36 @@ const CloudDrive = {
     return this.upload(true);
   }
 };
+onDataSaved = () => CloudDrive.scheduleAutoSave();
 function cloudSettingsHtml() {
   const last = CloudDrive.lastSync();
   let h = '<section class="card pad" style="margin-bottom:18px">' +
     '<h2 style="font-family:var(--font-display);margin:0 0 6px">Nube (opcional)</h2>' +
     '<p style="color:var(--text-2);line-height:1.55;margin:0 0 12px">' +
-    'Apagada por defecto. Si la activas, tu respaldo se guarda en una carpeta ' +
-    'privada de <strong>tu</strong> Google Drive (appDataFolder, invisible en tu Drive) ' +
-    'para sincronizar celular y computadora. Sin nube, todo sigue local en este dispositivo.</p>';
-  if (!CloudDrive.configured()) {
-    h += '<div class="note-box" style="margin:0 0 12px">Falta configurarla: crea un ' +
-      'proyecto gratis en Google Cloud, activa la API de Drive y pega aquí tu ' +
-      '<strong>Client ID</strong> de OAuth. Sin Client ID no se carga nada de Google ' +
-      'y tu recetario sigue 100% local.</div>';
-  }
-  h += '<div class="field"><label for="cloudClientId">Client ID de Google</label>' +
+    'Apagada por defecto. Si la activas, inicias sesión con <strong>tu</strong> ' +
+    'cuenta de Google y tu respaldo se guarda en una carpeta privada de ' +
+    '<strong>tu</strong> Google Drive (invisible en tu Drive) para sincronizar ' +
+    'celular y computadora. El proyecto de Google solo identifica a la app: ' +
+    'cada persona usa su propia cuenta y su propio Drive. Sin nube, todo ' +
+    'sigue local en este dispositivo.</p>';
+  h += switchRow('cloud-remember', 'Mantener sesión iniciada',
+      'Al abrir la app intenta recuperar tu sesión de Google sin tocar nada, ' +
+      'como YouTube. Solo se guarda tu correo en este dispositivo, nunca tu ' +
+      'contraseña ni tu sesión.',
+      CloudDrive.remember()) +
+    switchRow('cloud-auto', 'Guardado automático en la nube',
+      'Con sesión iniciada, cada cambio se sube solo a tu Drive unos ' +
+      'segundos después. Si otro dispositivo cambió la copia, no la ' +
+      'sobrescribe: te pide sincronizar manualmente.',
+      CloudDrive.autoEnabled());
+  h += '<div class="field" style="margin-top:12px"><label for="cloudClientId">' +
+    'Client ID de Google (opcional)</label>' +
     '<input id="cloudClientId" class="input" type="text" autocomplete="off" ' +
-    'placeholder="1234567890-abc….apps.googleusercontent.com" value="' +
-    esc(CloudDrive.clientId()) + '">' +
-    '<div class="hint">Se guarda solo en este dispositivo. No es una contraseña: ' +
-    'identifica tu proyecto de Google; tu sesión nunca se guarda.</div></div>' +
+    'placeholder="Vacío = usar el integrado de la app" value="' +
+    esc(CloudDrive.customClientId()) + '">' +
+    '<div class="hint">La app ya trae uno integrado: solo inicia sesión. ' +
+    'Pega el tuyo solo si quieres usar tu propio proyecto de Google Cloud. ' +
+    'No es una contraseña.</div></div>' +
     '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">' +
     '<button type="button" class="btn btn-soft" data-action="cloud-save-client">Guardar Client ID</button>';
   if (CloudDrive.signedIn()) {
@@ -2664,12 +2801,15 @@ function cloudSettingsHtml() {
       '<button type="button" class="btn btn-soft" data-action="cloud-download">Bajar respaldo</button>' +
       '<button type="button" class="btn btn-ghost" data-action="cloud-signout">Cerrar sesión</button>';
   } else {
-    h += '<button type="button" class="btn btn-primary" data-action="cloud-signin"' +
-      (CloudDrive.configured() ? '' : ' disabled') + '>Iniciar sesión con Google</button>';
+    h += '<button type="button" class="btn btn-primary" data-action="cloud-signin">' +
+      'Iniciar sesión con Google</button>';
   }
   h += '</div><p style="color:var(--text-3);font-size:.9rem;margin:12px 0 0" role="status">' +
-    (CloudDrive.signedIn() ? 'Sesión iniciada. ' : 'Sin sesión. ') +
-    (last ? 'Última sincronización: ' + fmtDate(last) + '.' : 'Sin sincronizar todavía.') +
+    (CloudDrive.signedIn()
+      ? 'Sesión iniciada' + (CloudDrive.email ? ' como ' + esc(CloudDrive.email) : '') + '. '
+      : 'Sin sesión. ') +
+    (last ? 'Última sincronización: ' + fmtDateTime(last) + '.' : 'Sin sincronizar todavía.') +
+    (CloudDrive.autoStatus ? ' ' + esc(CloudDrive.autoStatus) : '') +
     (CloudDrive.lastMessage ? ' ' + esc(CloudDrive.lastMessage) : '') +
     '</p></section>';
   return h;
@@ -4315,6 +4455,23 @@ async function handleActionClick(e) {
       const key = el.dataset.key;
       const now = el.getAttribute('aria-checked') === 'true';
       if (key === 'sound') AudioEngine.enabled = !now;
+      if (key === 'cloud-remember') {
+        CloudDrive.setRemember(!now);
+        Toast.show(!now
+          ? (CloudDrive.signedIn()
+            ? 'Sesión recordada en este dispositivo'
+            : 'Al iniciar sesión, se recordará en este dispositivo')
+          : 'Ya no se recordará la sesión', Icons.check);
+      }
+      if (key === 'cloud-auto') {
+        CloudDrive.setAuto(!now);
+        Toast.show(!now
+          ? (CloudDrive.signedIn()
+            ? 'Guardado automático activado'
+            : 'Guardado automático activado: funcionará al iniciar sesión')
+          : 'Guardado automático desactivado', Icons.check);
+        if (!now && CloudDrive.signedIn()) CloudDrive.scheduleAutoSave();
+      }
       if (key === 'autoread') lsSet(CONFIG.STORAGE_KEYS.autoRead, String(!now));
       if (key === 'voice') {
         if (now) {
@@ -4427,8 +4584,8 @@ async function handleActionClick(e) {
       if (value) lsSet(CONFIG.STORAGE_KEYS.cloudClientId, value);
       else lsDel(CONFIG.STORAGE_KEYS.cloudClientId);
       CloudDrive.lastMessage = value
-        ? 'Client ID guardado. Ya puedes iniciar sesión con Google.'
-        : 'Client ID borrado. La nube quedó desactivada.';
+        ? 'Client ID propio guardado. Ya puedes iniciar sesión con Google.'
+        : 'Usando el Client ID integrado de la app. Solo inicia sesión.';
       render();
       break;
     }
@@ -4636,6 +4793,11 @@ async function init() {
   } catch (e) {}
   window.addEventListener('hashchange', () => applyRoute());
   setupPWA();
+  // Nube opcional: si la persona pidió mantener sesión, renovar en
+  // silencio sin bloquear el arranque ni mostrar errores.
+  CloudDrive.trySilentSignIn().then(ok => {
+    if (ok && State.view === 'settings') render();
+  }).catch(() => {});
   setTimeout(() => {
     const splash = byId('splash');
     splash.classList.add('hide');
@@ -4652,6 +4814,7 @@ window.App = {
   backupReminderDue, purgeTrash, restoreTrashEntry, parsePantryInput,
   pantryMatchCount, rankByPantry, aisleFor, groupShoppingByAisle,
   isoWeekKey, previousWeekPlan, cloud: CloudDrive,
+  defaultCloudClientId: DEFAULT_CLOUD_CLIENT_ID,
   goView, openRecipe, version: CONFIG.APP_VERSION, backupVersion: CONFIG.VERSION
 };
 if (document.readyState === 'loading')
