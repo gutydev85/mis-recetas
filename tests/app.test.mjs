@@ -62,7 +62,7 @@ const App = loadApp();
 const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 
 test('versión de la app', () => {
-  assert.equal(App.version, '7.4.2');
+  assert.equal(App.version, '7.5.0');
   assert.equal(App.backupVersion, 5.4);
 });
 
@@ -394,4 +394,16 @@ test('privacidad: la nube nunca muestra el correo y enlaza la política', () => 
   assert.doesNotMatch(page, /gutydev85@gmail\.com/);
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   assert.match(sw, /privacidad\.html/);
+});
+
+test('la meta de verificación de Google sigue publicada', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /name="google-site-verification"/);
+});
+
+test('personalización: color e interfaz en Ajustes', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(src, /data-action="set-palette"/);
+  assert.match(src, /data-action="set-ui"/);
+  assert.match(src, /palette: 'durazno', uiStyle: 'redondeada'/);
 });

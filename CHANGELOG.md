@@ -1,0 +1,31 @@
+# Cambios
+
+## v7.5.0
+- Pulido visual: tarjetas, hero, navegación, botones y animaciones suaves.
+
+## v7.4.2
+- La app ya no muestra el correo de la sesión y se añadió la página de privacidad.
+
+## v7.4.1
+- Mantener sesión iniciada, guardado automático en la nube y Client ID integrado.
+
+## v7.4.0
+- Recordatorio de respaldo, papelera de 30 días, «¿qué puedo cocinar con…?», compras por pasillo, repetir la semana del plan y nube opcional con Google Drive en Ajustes.
+
+## v7.3.2
+- La lectura en voz alta pausa el micrófono para que la app no se escuche a sí misma.
+
+## v7.3.1
+- El permiso de micrófono se pide justo al tocar, para que el diálogo aparezca en el celular.
+
+## v7.3.0
+- Comandos de voz opcionales en Ajustes, desactivados por defecto y con comprobación de conexión al activarlos.
+
+## v7.2.1
+- Todas las tarjetas de recetas vuelven a ser clicables.
+
+## v7.2.0
+- Interfaz de la foca chef, voz con transcripción visible y más comandos.
+
+## v7.1.0
+- Tarjetas compactas y tocables, botón atrás con rutas, borrador persistente, compras que se suman y temporizadores compuestos.

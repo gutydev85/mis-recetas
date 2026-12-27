@@ -1,4 +1,4 @@
-/* Mi Recetario v7.4.2 — identidad de la foca chef del icono:
+/* Mi Recetario v7.5.0 — identidad de la foca chef del icono:
    durazno y crema, cacao, rosa del tazón y gris foca. Sin frameworks. */
 :root{
   --font-scale:1;
@@ -643,3 +643,60 @@ html[data-theme="dark"] .voice-action{color:var(--accent-2)}
 .pantry-row .input{flex:1;min-width:200px}
 .pantry-box .hint{color:var(--text-3);font-size:.88rem;margin-top:8px;line-height:1.45}
 .shop-origin{display:block;color:var(--text-3);font-size:.82rem;margin-top:2px}
+
+/* ---------- Pulido visual v7.5 ---------- */
+body{background-attachment:fixed}
+.view-root{max-width:1220px}
+h1,h2,h3,.section-title{letter-spacing:.01em}
+.card,.recipe-card,.settings-section,.cook-panel{border-radius:var(--radius-xl)}
+.recipe-card{overflow:hidden;transition:transform .22s var(--ease),box-shadow .22s var(--ease),border-color .22s var(--ease)}
+.recipe-card:hover{transform:translateY(-5px)}
+.recipe-card .thumb img,.recipe-card .thumb video{transition:transform .45s var(--ease)}
+.recipe-card:hover .thumb img,.recipe-card:hover .thumb video{transform:scale(1.05)}
+.recipe-card .thumb::after{content:'';position:absolute;inset:auto 0 0;height:44%;background:linear-gradient(180deg,transparent,rgba(58,32,20,.34));pointer-events:none}
+.hero{border-radius:34px;box-shadow:var(--shadow);overflow:hidden}
+.hero-text{padding:clamp(24px,4vw,44px)}
+.hero h2{text-wrap:balance}
+.btn{border-radius:999px;font-weight:800;transition:transform .16s var(--ease),filter .16s var(--ease),background .16s var(--ease),box-shadow .16s var(--ease)}
+.btn:hover{transform:translateY(-1px)}
+.btn-primary{box-shadow:0 10px 24px rgba(176,74,88,.28)}
+.chip{border-radius:999px;font-weight:800;box-shadow:var(--shadow-sm)}
+.chip.active{box-shadow:0 8px 20px rgba(176,74,88,.26)}
+input.input,select.input,textarea.input,.input{border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.bottom-nav{backdrop-filter:blur(16px);box-shadow:0 -12px 34px rgba(107,74,47,.16)}
+.bottom-nav .nav-item.active{color:var(--accent)}
+.sidebar{box-shadow:12px 0 34px rgba(107,74,47,.08)}
+.fab,.fab-add{box-shadow:0 16px 36px rgba(176,74,88,.34)!important}
+.section-head,.view-head{margin-bottom:14px}
+.stat-card,.quick-card{border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
+@media(max-width:640px){
+  .view-root{padding-left:14px;padding-right:14px}
+  .hero{border-radius:28px}
+  .recipe-card{border-radius:22px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+
+/* ---------- Personalización: color e interfaz ---------- */
+.palette-row{display:flex;gap:8px;flex-wrap:wrap}
+.palette-swatch{display:flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface-2);font-weight:800;color:var(--text-2)}
+.palette-swatch span{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}
+.palette-swatch.active{border-color:var(--accent);color:var(--text);box-shadow:0 0 0 3px var(--accent-soft)}
+html[data-palette="rosa"]{--accent:#c94f6d;--accent-2:#a83a56;--accent-soft:rgba(201,79,109,.16);--hero-grad:linear-gradient(135deg,#f9d7de,#f2a7b8 55%,#c94f6d)}
+html[data-palette="menta"]{--accent:#3f7a52;--accent-2:#2f5f3f;--accent-soft:rgba(82,122,74,.16);--hero-grad:linear-gradient(135deg,#dcebd2,#a8c69a 55%,#527a4a)}
+html[data-palette="cielo"]{--accent:#3e7cb1;--accent-2:#2f628e;--accent-soft:rgba(62,124,177,.16);--hero-grad:linear-gradient(135deg,#d6e8f5,#9cc4e4 55%,#3e7cb1)}
+html[data-palette="lavanda"]{--accent:#7b61a8;--accent-2:#624a8c;--accent-soft:rgba(123,97,168,.18);--hero-grad:linear-gradient(135deg,#e6ddf5,#bda8dd 55%,#7b61a8)}
+html[data-palette="cacao"]{--accent:#8a5a2b;--accent-2:#6b4420;--accent-soft:rgba(138,90,43,.16);--hero-grad:linear-gradient(135deg,#f0dcc0,#c99a6b 55%,#8a5a2b)}
+html[data-theme="dark"][data-palette="rosa"]{--accent:#f2a7b8;--accent-2:#e88f97}
+html[data-theme="dark"][data-palette="menta"]{--accent:#a8c69a;--accent-2:#8fb87f}
+html[data-theme="dark"][data-palette="cielo"]{--accent:#9cc4e4;--accent-2:#7fb0d8}
+html[data-theme="dark"][data-palette="lavanda"]{--accent:#bda8dd;--accent-2:#a68cc9}
+html[data-theme="dark"][data-palette="cacao"]{--accent:#e0b184;--accent-2:#c99a6b}
+html[data-ui="clasica"]{--radius-xs:6px;--radius-sm:8px;--radius-md:10px;--radius-lg:12px;--radius-xl:14px}
+html[data-ui="clasica"] .btn,html[data-ui="clasica"] .chip,html[data-ui="clasica"] .palette-swatch{border-radius:10px}
+html[data-ui="clasica"] .hero{border-radius:16px}
+html[data-ui="compacta"]{--radius-md:14px;--radius-lg:16px;--radius-xl:18px}
+html[data-ui="compacta"] .view-root{padding-top:12px}
+html[data-ui="compacta"] .card.pad{padding:14px}
+html[data-ui="compacta"] .btn{min-height:40px;padding-top:8px;padding-bottom:8px}

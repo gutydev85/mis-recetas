@@ -1,4 +1,4 @@
-/* Mi Recetario v7.4.2 — nube con sesión recordada y guardado
+/* Mi Recetario v7.5.0 — nube con sesión recordada y guardado
    automático. Antes: papelera, compras por pasillo, plan que se
    repite y nube opcional en Google Drive. Antes: tarjetas corregidas, historial, borrador
    persistente y compras que se suman. Antes: rework completo (dashboard, plan semanal, compras
@@ -13,7 +13,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.4.2',
+  APP_VERSION: '7.5.0',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -329,6 +329,7 @@ function defaultExtras() {
   return {
     plan: {}, shopping: [], recent: [], checkedIngredients: {},
     cookSession: null, viewMode: 'grid', theme: null, fontScale: 1, userName: '',
+    palette: 'durazno', uiStyle: 'redondeada',
     trash: [], planHistory: {}
   };
 }
@@ -855,6 +856,8 @@ const Storage = {
     });
     if (ex.viewMode !== 'list') ex.viewMode = 'grid';
     if (!['dark', 'light', 'system'].includes(ex.theme)) ex.theme = null;
+    if (!['durazno','rosa','menta','cielo','lavanda','cacao'].includes(ex.palette)) ex.palette = 'durazno';
+    if (!['redondeada','clasica','compacta'].includes(ex.uiStyle)) ex.uiStyle = 'redondeada';
     ex.fontScale = Number.isFinite(ex.fontScale)
       ? Math.max(0.85, Math.min(1.3, ex.fontScale)) : 1;
     ex.userName = cleanUserName(ex.userName);
@@ -2859,6 +2862,18 @@ function viewSettings() {
     [['dark', 'Oscuro'], ['light', 'Claro'], ['system', 'Sistema']].map(([v, l]) =>
       '<button type="button" data-action="set-theme" data-theme="' + v + '"' + (theme === v ? ' class="active"' : '') + '>' + l + '</button>').join('') +
     '</div></div>' +
+    '<div class="field"><label>Color de la app</label><div class="palette-row" role="group" aria-label="Color de la app">' +
+    [['durazno','Durazno','#e8a2a2'],['rosa','Rosa','#c94f6d'],['menta','Menta','#527a4a'],
+     ['cielo','Cielo','#3e7cb1'],['lavanda','Lavanda','#7b61a8'],['cacao','Cacao','#8a5a2b']].map(([v,l,c]) =>
+      '<button type="button" class="palette-swatch' + ((State.extras.palette||'durazno') === v ? ' active' : '') +
+      '" data-action="set-palette" data-palette="' + v + '" aria-label="' + l + '" title="' + l +
+      '"><span style="background:' + c + '"></span>' + l + '</button>').join('') +
+    '</div><div class="hint">Elige el color principal; se guarda en tu dispositivo y en tu respaldo.</div></div>' +
+    '<div class="field"><label>Interfaz</label><div class="seg" role="group" aria-label="Interfaz">' +
+    [['redondeada','Redondeada'],['clasica','Clásica'],['compacta','Compacta']].map(([v,l]) =>
+      '<button type="button" data-action="set-ui" data-ui="' + v + '"' +
+      ((State.extras.uiStyle||'redondeada') === v ? ' class="active"' : '') + '>' + l + '</button>').join('') +
+    '</div><div class="hint">Redondeada y suave, clásica con esquinas discretas, o compacta para ver más en pantalla.</div></div>' +
     '<div class="field"><label for="fontScale">Tamaño de texto</label>' +
     '<input id="fontScale" type="range" min="0.85" max="1.3" step="0.05" value="' + fontScale + '" style="width:100%;accent-color:var(--accent)">' +
     '<div class="hint">Se aplica al instante en toda la app.</div></div></section>';
@@ -2956,6 +2971,10 @@ function bindSettings() {
         (mb < 1 ? Math.round(est.usage / 1024) + ' KB' : mb.toFixed(1).replace('.', ',') + ' MB') + '.';
     }).catch(() => { info.textContent = ''; });
   } else if (info) info.textContent = '';
+}
+function applyAppearance() {
+  document.documentElement.dataset.palette = State.extras.palette || 'durazno';
+  document.documentElement.dataset.ui = State.extras.uiStyle || 'redondeada';
 }
 function applyTheme(theme) {
   if (!['dark', 'light', 'system'].includes(theme)) theme = 'light';
@@ -4451,6 +4470,10 @@ async function handleActionClick(e) {
       break;
     }
     case 'set-theme': applyTheme(el.dataset.theme); render(); break;
+    case 'set-palette':
+      State.extras.palette = el.dataset.palette; applyAppearance(); Storage.save(); render(); break;
+    case 'set-ui':
+      State.extras.uiStyle = el.dataset.ui; applyAppearance(); Storage.save(); render(); break;
     case 'setting-toggle': {
       const key = el.dataset.key;
       const now = el.getAttribute('aria-checked') === 'true';
@@ -4751,6 +4774,7 @@ function setupPWA() {
 /* ================= Arranque ================= */
 async function init() {
   applyTheme(lsGet(CONFIG.STORAGE_KEYS.theme) || 'light');
+  applyAppearance();
   if (window.matchMedia) {
     const mq = window.matchMedia('(prefers-color-scheme: light)');
     const onSystemTheme = () => {
