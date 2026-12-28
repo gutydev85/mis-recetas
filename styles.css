@@ -830,3 +830,8 @@ html[data-animations="off"] .mascot-flipper-r,html[data-animations="off"] .masco
 .tutorial-achievements{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
 .badge-locked{opacity:.55}
 .tutorial-route{margin-top:12px!important;color:var(--text-2);line-height:1.55}
+
+/* ---------- Tutoriales v7.13 + foquita del logo ---------- */
+.tutorial-practice{background:var(--accent-soft);border-radius:14px;padding:12px 16px;line-height:1.55;color:var(--text-2);margin:14px 0}
+.tutorial-detail-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.mascot-whisk{transform-origin:20px 64px;animation:mascot-wave 1.8s ease-in-out infinite}

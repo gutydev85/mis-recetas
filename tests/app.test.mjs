@@ -62,7 +62,7 @@ const App = loadApp();
 const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 
 test('versión de la app', () => {
-  assert.equal(App.version, '7.12.0');
+  assert.equal(App.version, '7.13.0');
   assert.equal(App.backupVersion, 5.4);
 });
 
@@ -484,4 +484,11 @@ test('foquita reacciona a acciones y tutoriales tienen logros', () => {
   assert.match(src, /tutorialAchievements/);
   const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
   assert.match(css, /\.mascot\{left:auto;right:14px/);
+});
+
+test('76 tutoriales y video que se detiene al cerrar', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.equal((src.match(/id:'(cocina|app)-/g) || []).length, 76);
+  assert.match(src, /stopTutorialVideo/);
+  assert.match(src, /mascot-whisk/);
 });

@@ -1,5 +1,12 @@
 # Cambios
 
+## v7.13.0
+
+- 50 tutoriales nuevos de cocina (76 en total): básicos, huevos, masas, cortes, fuego, arroces y pastas, verduras, carnes y pescados, repostería y salsas, cada uno con pasos, error común y consejo.
+- Cada tutorial trae «Para practicar» y botón al siguiente; solo uno abierto a la vez.
+- Al cerrar un tutorial, su video se detiene y vuelve la miniatura.
+- La foquita se parece al logo: gorro alto, batidor, tazón rosa con corazón, delantal, bigotes y cola levantada.
+
 ## v7.12.0
 
 - La foquita vive ahora a la derecha (arrastrable, y se quita en Ajustes → Apariencia → Foquita ayudante).

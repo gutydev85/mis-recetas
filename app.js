@@ -13,7 +13,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.12.0',
+  APP_VERSION: '7.13.0',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -3116,7 +3116,257 @@ const TUTORIALS = [
     errors:['Hervir fuerte: el caldo se enturbia y sabe a grasa.',
       'Salar mucho: el caldo es base, la sal va en el plato final.'],
     tip:'Guarda recortes de verduras en una bolsa en el congelador y el caldo sale gratis.',
-    video:{ youtube:'c4CrpSv-R14', canal:'La Caupona', url:'https://www.youtube.com/watch?v=c4CrpSv-R14' } }
+    video:{ youtube:'c4CrpSv-R14', canal:'La Caupona', url:'https://www.youtube.com/watch?v=c4CrpSv-R14' } },
+  { id:'cocina-medir-ingredientes-bien', track:'cocina', cat:"🥄 Básicos", icon:"⚖️",
+    title:"Medir ingredientes bien", sub:"Gramos, tazas y cucharadas sin fallar",
+    steps:["En repostería pesa en gramos: una taza de harina puede variar 30 g según cómo la llenes.", "Llena la taza a cucharadas y nivela con un cuchillo, sin apretar.", "Cucharada = 15 ml y cucharadita = 5 ml; nivela también las especias."],
+    errors:["Meter la taza en el saco de harina: compacta y echas de más."],
+    tip:"Una báscula barata es el mejor amigo de quien hornea." },
+  { id:'cocina-sazonar-por-capas', track:'cocina', cat:"🥄 Básicos", icon:"🧂",
+    title:"Sazonar por capas", sub:"Sal en cada etapa, no solo al final",
+    steps:["Sala el agua de la pasta y las verduras al cocinarlas, no solo al servir.", "Prueba en cada etapa: es más fácil añadir que quitar.", "El ácido (limón, vinagre) al final despierta un plato «plano» sin más sal."],
+    errors:["Echar toda la sal al final: queda salado por fuera y soso por dentro."],
+    tip:"Si te pasaste de sal, un poco de papa o más líquido ayuda a rescatar." },
+  { id:'cocina-mise-en-place', track:'cocina', cat:"🥄 Básicos", icon:"🧺",
+    title:"Mise en place", sub:"Todo listo antes de encender el fuego",
+    steps:["Lee la receta completa y saca todos los ingredientes.", "Pica, mide y deja cada cosa en su cuenquito.", "Con todo listo, cocinar es solo seguir el orden sin correr."],
+    errors:["Picar la cebolla mientras el aceite ya humea: algo se quema seguro."],
+    tip:"Los cuenquitos se lavan rápido; un plato quemado no tiene arreglo." },
+  { id:'cocina-temperatura-ambiente', track:'cocina', cat:"🥄 Básicos", icon:"🌡️",
+    title:"Temperatura ambiente", sub:"Por qué importa sacar las cosas del frío",
+    steps:["Mantequilla y huevos a temperatura ambiente se mezclan sin cortarse.", "La carne fría se sella mal y se cocina dispareja: 20 minutos fuera bastan.", "La masa fría se encoge al estirarla; templada obedece."],
+    errors:["Dejar la carne horas fuera: 20-30 minutos es suficiente y seguro."],
+    tip:"Toca la mantequilla: debe ceder con el dedo sin derretirse." },
+  { id:'cocina-probar-y-ajustar', track:'cocina', cat:"🥄 Básicos", icon:"👅",
+    title:"Probar y ajustar", sub:"El paladar manda, no la receta",
+    steps:["Prueba antes de servir: ¿sal? ¿ácido? ¿dulce? ¿picante?", "Ajusta de a poco y vuelve a probar.", "Un plato plano casi siempre pide ácido o sal, no más especias."],
+    errors:["Servir sin probar porque «la receta decía eso»."],
+    tip:"Ten limón y sal a la mano hasta el último segundo." },
+  { id:'cocina-leer-la-receta-completa', track:'cocina', cat:"🥄 Básicos", icon:"📖",
+    title:"Leer la receta completa", sub:"Antes de tocar una sartén",
+    steps:["Lee ingredientes y pasos de principio a fin.", "Detecta reposos, marinadas y tiempos de horno escondidos.", "Revisa que tienes todo: descubrirlo a mitad de camino arruina el plato."],
+    errors:["Empezar y descubrir que la masa reposa 2 horas."],
+    tip:"Subraya mentalmente los tiempos largos y empieza por ahí." },
+  { id:'cocina-huevo-cocido-perfecto', track:'cocina', cat:"🥚 Huevos", icon:"🥚",
+    title:"Huevo cocido perfecto", sub:"Yema cremosa, sin anillo verde",
+    steps:["Huevos en agua fría, lleva a hervor y apaga el fuego.", "Tapa y espera: 6 minutos yema suave, 9 cremosa, 12 firme.", "Enfría en agua con hielo y pela bajo el chorro."],
+    errors:["Hervir fuerte todo el tiempo: clara gomosa y yema verdosa."],
+    tip:"Huevos no tan frescos se pelan mucho mejor." },
+  { id:'cocina-huevos-revueltos-cremosos', track:'cocina', cat:"🥚 Huevos", icon:"🍳",
+    title:"Huevos revueltos cremosos", sub:"Suaves, brillantes, sin secar",
+    steps:["Bate huevos con sal y un chorrito de leche o crema.", "Fuego bajo y remueve lento con espátula, formando pliegues grandes.", "Retira cuando aún brillen: el calor residual termina."],
+    errors:["Fuego alto: se secan y sueltan agua en el plato."],
+    tip:"Un toque de mantequilla al final los hace de restaurante." },
+  { id:'cocina-omelette-clasica', track:'cocina', cat:"🥚 Huevos", icon:"🌮",
+    title:"Omelette clásica", sub:"Tierna por dentro, sin dorar",
+    steps:["3 huevos batidos con sal hasta que no se vea clara separada.", "Sartén caliente con mantequilla; vierte y remueve unos segundos.", "Cuando casi cuaje, dobla en tres y sirve enseguida."],
+    errors:["Dejarla dorar como tortilla: la omelette clásica es pálida y jugosa."],
+    tip:"El relleno va caliente y en poca cantidad." },
+  { id:'cocina-separar-claras-y-yemas', track:'cocina', cat:"🥚 Huevos", icon:"🐣",
+    title:"Separar claras y yemas", sub:"Sin que caiga ni gota de yema",
+    steps:["Huevos fríos se separan mejor; luego deja templar las claras.", "Casca y pasa la yema de una mitad a otra sobre un bol.", "Separa cada clara en un cuenco aparte por si una yema se rompe."],
+    errors:["Separar directo sobre el bol grande: una yema rota arruina todas."],
+    tip:"Si cae yema, sácala con la cáscara: funciona como imán." },
+  { id:'cocina-huevo-pochado', track:'cocina', cat:"🥚 Huevos", icon:"💧",
+    title:"Huevo pochado", sub:"Clara recogida y yema líquida",
+    steps:["Agua apenas burbujeante con un chorro de vinagre.", "Rompe el huevo en un cuenco y deslízalo al agua en remolino suave.", "3 minutos, saca con espumadera y escurre sobre papel."],
+    errors:["Agua hirviendo fuerte: la clara se deshilacha por toda la olla."],
+    tip:"Huevo fresco = clara que se recoge sola." },
+  { id:'cocina-masa-quebrada', track:'cocina', cat:"🍞 Masas", icon:"🥧",
+    title:"Masa quebrada", sub:"Para tartas que se deshacen en la boca",
+    steps:["Mantequilla fría en cubos, harina y sal: frota hasta parecer arena.", "Añade agua helada de a cucharadas, solo hasta que una.", "Reposa 30 minutos en frío antes de estirar."],
+    errors:["Amasar de más: se desarrolla el gluten y queda dura."],
+    tip:"Si se rompe al estirar, parcha con un pedacito: nadie lo nota." },
+  { id:'cocina-tortillas-de-harina', track:'cocina', cat:"🍞 Masas", icon:"🫓",
+    title:"Tortillas de harina", sub:"Suaves y que se inflan",
+    steps:["Harina, sal, grasa y agua tibia; amasa hasta que esté lisa.", "Reposa las bolitas 20 minutos tapadas: se estiran sin pelear.", "Comal caliente, 30 segundos por lado, hasta que inflen."],
+    errors:["Estirar sin reposo: se encogen como liga."],
+    tip:"Guárdalas en un trapo: el vapor las mantiene suaves." },
+  { id:'cocina-panqueques-esponjosos', track:'cocina', cat:"🍞 Masas", icon:"🥞",
+    title:"Panqueques esponjosos", sub:"Altos, dorados y sin grumos secos",
+    steps:["Mezcla secos y líquidos por separado; une con pocos movimientos.", "Grumos pequeños están bien: batir de más los hace gomosos.", "Voltea cuando salgan burbujas y los bordes se vean secos."],
+    errors:["Aplastar con la espátula: adiós esponjosidad."],
+    tip:"Reposa la mezcla 10 minutos y suben más." },
+  { id:'cocina-masa-madre-desde-cero', track:'cocina', cat:"🍞 Masas", icon:"🌾",
+    title:"Masa madre desde cero", sub:"Tu fermento casero en una semana",
+    steps:["Mezcla harina y agua a partes iguales en un frasco.", "Cada día descarta la mitad y alimenta con harina y agua frescas.", "En 5-7 días burbujea y duplica: ya puede levar pan."],
+    errors:["Taparla hermética: necesita respirar un poco."],
+    tip:"Huele ácido y frutal cuando está sana; si huele a quitaesmalte, tiene hambre." },
+  { id:'cocina-hojaldre-sin-miedo', track:'cocina', cat:"🍞 Masas", icon:"🧈",
+    title:"Hojaldre sin miedo", sub:"Capas que se separan al hornear",
+    steps:["Todo frío: masa, mantequilla y hasta el rodillo si puedes.", "Dobla en tres, gira, estira y repite; enfría entre vueltas.", "Horno bien caliente para que el vapor levante las capas."],
+    errors:["Trabajar con la mantequilla blanda: las capas se fusionan."],
+    tip:"Corta con cuchillo afilado y sin aplastar los bordes." },
+  { id:'cocina-ajo-sin-amargar', track:'cocina', cat:"🔪 Cortes", icon:"🧄",
+    title:"Ajo sin amargar", sub:"Picar, laminar y no quemarlo",
+    steps:["Aplasta el diente con la hoja plana y la piel sale sola.", "Para sabor suave, láminas; para fuerte, picado fino o pasta con sal.", "El ajo se quema en segundos: añádelo cuando la cebolla ya va avanzada."],
+    errors:["Freír el ajo picado desde el inicio: amarga todo el plato."],
+    tip:"Quita el germen verde del centro si te cae pesado." },
+  { id:'cocina-hierbas-frescas', track:'cocina', cat:"🔪 Cortes", icon:"🌿",
+    title:"Hierbas frescas", sub:"Chiffonade y picado sin machacar",
+    steps:["Apila las hojas, enrolla como cigarro y corta tiras finas: chiffonade.", "Pica con cuchillo afilado y pocos pases.", "Añade las hierbas delicadas (albahaca, cilantro) al final."],
+    errors:["Picar y repicar hasta hacer puré oscuro."],
+    tip:"Seca bien las hojas: mojadas se pegan y se oxidan." },
+  { id:'cocina-tomate-concasse', track:'cocina', cat:"🔪 Cortes", icon:"🍅",
+    title:"Tomate concassé", sub:"Sin piel ni semillas, en cubitos",
+    steps:["Marca una X en la base y sumerge 20 segundos en agua hirviendo.", "Pasa a agua helada: la piel se despega sola.", "Parte, retira semillas y corta en cubitos parejos."],
+    errors:["Dejarlo demasiado en el agua: se cocina y se deshace."],
+    tip:"Ideal para salsas frescas y bruschettas." },
+  { id:'cocina-aguacate-sin-oxidar', track:'cocina', cat:"🔪 Cortes", icon:"🥑",
+    title:"Aguacate sin oxidar", sub:"Verde hasta servir",
+    steps:["Corta al final, justo antes de servir.", "Limón o lima sobre la superficie frena la oxidación.", "Guarda la mitad con hueso, film pegado a la pulpa y en frío."],
+    errors:["Dejarlo cortado una hora «para adelantar»."],
+    tip:"Un chorrito de aceite también sella la superficie." },
+  { id:'cocina-caramelizar-cebolla', track:'cocina', cat:"🔥 Fuego", icon:"🧅",
+    title:"Caramelizar cebolla", sub:"Dulce, dorada, sin prisa",
+    steps:["Cebolla en pluma, mantequilla o aceite y una pizca de sal.", "Fuego bajo 30-40 minutos, removiendo de vez en cuando.", "Si se pega, un chorrito de agua despega el fondo dorado."],
+    errors:["Fuego alto para «apurar»: se quema por fuera y queda cruda."],
+    tip:"La paciencia es el ingrediente: no hay atajo honesto." },
+  { id:'cocina-mantequilla-dorada', track:'cocina', cat:"🔥 Fuego", icon:"🧈",
+    title:"Mantequilla dorada", sub:"Noisette: sabor a nuez en minutos",
+    steps:["Derrite mantequilla a fuego medio y deja que espume.", "Cuando huela a nuez y se vean puntitos dorados, retira.", "Viértela sobre pasta, verduras o pescado."],
+    errors:["Distraerte 20 segundos: pasa de dorada a quemada."],
+    tip:"Sartén clara ayuda a ver el color." },
+  { id:'cocina-cocinar-al-vapor', track:'cocina', cat:"🔥 Fuego", icon:"♨️",
+    title:"Cocinar al vapor", sub:"Verduras con color y textura",
+    steps:["Agua hirviendo sin tocar la vaporera.", "Verduras en una capa, tapa puesta, tiempos cortos.", "Están cuando el color se aviva y entra el tenedor con leve resistencia."],
+    errors:["Amontonar todo: lo de abajo se pasa y lo de arriba queda crudo."],
+    tip:"Sal y limón al salir, no en el agua." },
+  { id:'cocina-verduras-a-la-plancha', track:'cocina', cat:"🔥 Fuego", icon:"🍆",
+    title:"Verduras a la plancha", sub:"Marcas doradas, centro tierno",
+    steps:["Cortes gruesos y parejos, bien secos y con aceite.", "Plancha muy caliente y sin mover hasta que marquen.", "Sal al final para que no suelten agua."],
+    errors:["Moverlas a cada rato: nunca doran."],
+    tip:"Un chorrito de vinagre balsámico al final las levanta." },
+  { id:'cocina-gratinar-perfecto', track:'cocina', cat:"🔥 Fuego", icon:"🧀",
+    title:"Gratinar perfecto", sub:"Costra dorada sin quemar",
+    steps:["Queso rallado parejo y horno con grill bien caliente.", "Vigila sin irte: gratina en 2-4 minutos.", "Deja reposar 5 minutos: la costra se asienta."],
+    errors:["Ponerlo y «revisar en un rato»: el grill no perdona."],
+    tip:"Pan rallado con mantequilla = gratinado crujiente." },
+  { id:'cocina-pollo-jugoso-siempre', track:'cocina', cat:"🔥 Fuego", icon:"🍗",
+    title:"Pollo jugoso siempre", sub:"Pechuga sin resecar",
+    steps:["Sala 30 minutos antes o marina con yogur o salmuera.", "Sella a fuego fuerte y termina a fuego bajo tapado.", "Reposa 5 minutos y corta contra la fibra."],
+    errors:["Cocinar «por si acaso» 10 minutos más: queda como suela."],
+    tip:"Aplana la pechuga a grosor parejo para que se cocine igual." },
+  { id:'cocina-arroz-blanco-suelto', track:'cocina', cat:"🍚 Arroces y pastas", icon:"🍚",
+    title:"Arroz blanco suelto", sub:"Grano a grano, sin pegarse",
+    steps:["Enjuaga el arroz hasta que el agua salga clara.", "1 taza de arroz por 1½ de agua, sal y un chorrito de aceite.", "Hierve, tapa, fuego mínimo 15 minutos y reposa 10 sin destapar."],
+    errors:["Destapar y remover a cada rato: se apelmaza."],
+    tip:"Esponja con tenedor al final, nunca con cuchara." },
+  { id:'cocina-pasta-al-dente', track:'cocina', cat:"🍚 Arroces y pastas", icon:"🍝",
+    title:"Pasta al dente", sub:"Y la salsa que se le pega",
+    steps:["Agua abundante, sal como el mar y hervor fuerte.", "Prueba 2 minutos antes del tiempo del paquete.", "Termina la pasta en la salsa con un poco de su agua."],
+    errors:["Aceite en el agua: la salsa resbala y no se adhiere."],
+    tip:"Nunca enjuagues la pasta cocida." },
+  { id:'cocina-el-agua-de-la-pasta', track:'cocina', cat:"🍚 Arroces y pastas", icon:"💧",
+    title:"El agua de la pasta", sub:"Oro líquido para tus salsas",
+    steps:["Reserva una taza antes de escurrir.", "Su almidón liga la salsa y la hace brillar.", "Añade de a chorritos hasta que nape."],
+    errors:["Escurrir todo y luego querer «arreglar» una salsa seca."],
+    tip:"Sirve la pasta en platos tibios: se enfría menos." },
+  { id:'cocina-risotto-cremoso', track:'cocina', cat:"🍚 Arroces y pastas", icon:"🍄",
+    title:"Risotto cremoso", sub:"Sin crema, solo técnica",
+    steps:["Sofríe cebolla, nacara el arroz y desglasa con vino.", "Caldo caliente de a cucharón, removiendo y esperando que absorba.", "Mantequilla y parmesano fuera del fuego: mantecare."],
+    errors:["Caldo frío o todo de golpe: queda como sopa de arroz."],
+    tip:"Debe fluir como lava lenta en el plato." },
+  { id:'cocina-quinoa-sin-amargar', track:'cocina', cat:"🍚 Arroces y pastas", icon:"🌾",
+    title:"Quinoa sin amargar", sub:"Suelta y con sabor",
+    steps:["Enjuaga bien: la saponina amarga.", "1 taza de quinoa por 1½ de agua, 15 minutos tapada.", "Reposa 5 minutos y esponja con tenedor."],
+    errors:["No enjuagarla: sabe a jabón."],
+    tip:"Tuéstala 2 minutos en seco para sabor a nuez." },
+  { id:'cocina-fideos-salteados', track:'cocina', cat:"🍚 Arroces y pastas", icon:"🍜",
+    title:"Fideos salteados", sub:"Como de restaurante asiático",
+    steps:["Todo picado y la salsa mezclada antes de encender.", "Fideos apenas cocidos: terminan en el wok.", "Fuego máximo, tandas pequeñas y movimiento constante."],
+    errors:["Fideos recocidos: se rompen y se pegan."],
+    tip:"Unas gotas de aceite de ajonjolí al final perfuman todo." },
+  { id:'cocina-blanquear-verduras', track:'cocina', cat:"🥦 Verduras", icon:"🥦",
+    title:"Blanquear verduras", sub:"Color vivo y textura firme",
+    steps:["Agua hirviendo con sal, verduras 1-3 minutos según grosor.", "Pasa directo a agua con hielo para frenar la cocción.", "Escurre bien antes de saltear o servir."],
+    errors:["Dejarlas en el agua caliente «un ratito más»: se apagan de color."],
+    tip:"Perfecto para adelantar verduras de la semana." },
+  { id:'cocina-verduras-asadas', track:'cocina', cat:"🥦 Verduras", icon:"🥕",
+    title:"Verduras asadas", sub:"Dulces y doradas al horno",
+    steps:["Trozos parejos, aceite, sal y espacio entre ellos.", "Horno fuerte 200-220 °C, sin amontonar la charola.", "Voltea una sola vez, cuando ya doraron por abajo."],
+    errors:["Charola llena: se cuecen al vapor y no doran."],
+    tip:"Especias al final si son delicadas, para que no se quemen." },
+  { id:'cocina-pure-de-papa-sedoso', track:'cocina', cat:"🥦 Verduras", icon:"🥔",
+    title:"Puré de papa sedoso", sub:"Sin grumos ni pegamento",
+    steps:["Papas en trozos parejos, agua fría con sal, hasta que cedan.", "Escurre y deja evaporar el vapor un minuto.", "Machaca en caliente con mantequilla y leche tibia."],
+    errors:["Licuadora o batidora: el almidón se vuelve pegamento."],
+    tip:"Leche fría enfría el puré y lo apelmaza." },
+  { id:'cocina-ensalada-crujiente', track:'cocina', cat:"🥦 Verduras", icon:"🥗",
+    title:"Ensalada crujiente", sub:"Hojas vivas hasta el último bocado",
+    steps:["Lava y seca muy bien las hojas: el aderezo se pega mejor.", "Adereza justo antes de servir, con las manos o pinzas.", "Contraste: algo crujiente, algo cremoso, algo ácido."],
+    errors:["Aderezar con tiempo: las hojas se marchitan."],
+    tip:"Enfría el bol 10 minutos y la ensalada se siente de restaurante." },
+  { id:'cocina-encurtido-rapido', track:'cocina', cat:"🥦 Verduras", icon:"🥒",
+    title:"Encurtido rápido", sub:"Cebolla y pepino en 30 minutos",
+    steps:["Vinagre, agua, azúcar y sal a partes que te gusten; calienta hasta disolver.", "Vierte sobre la verdura en láminas finas.", "En 30 minutos está listo; en frío dura semanas."],
+    errors:["Láminas gruesas que nunca se encurten del centro."],
+    tip:"Unas semillas de mostaza o pimienta le dan carácter." },
+  { id:'cocina-pescado-a-la-plancha', track:'cocina', cat:"🥩 Carnes y pescados", icon:"🐟",
+    title:"Pescado a la plancha", sub:"Piel crujiente, carne jugosa",
+    steps:["Pescado muy seco por fuera y sal justo antes.", "Plancha caliente, lado de la piel primero, sin mover.", "Cuando la piel se despegue sola, voltea 30 segundos y sirve."],
+    errors:["Moverlo antes de tiempo: la piel se queda en la plancha."],
+    tip:"Presiona suave 10 segundos al ponerlo para que no se encoja." },
+  { id:'cocina-albondigas-tiernas', track:'cocina', cat:"🥩 Carnes y pescados", icon:"🍖",
+    title:"Albóndigas tiernas", sub:"Que no queden como pelotas de golf",
+    steps:["Mezcla la carne con pan remojado en leche (panade).", "Mezcla solo hasta unir, con manos frías.", "Forma sin apretar y sella o cuece en la salsa."],
+    errors:["Amasar la carne como masa de pan: quedan duras."],
+    tip:"Un cubito de hielo en la mezcla ayuda a la jugosidad." },
+  { id:'cocina-marinadas-que-funcionan', track:'cocina', cat:"🥩 Carnes y pescados", icon:"🥩",
+    title:"Marinadas que funcionan", sub:"Ácido, sal, grasa y tiempo",
+    steps:["Sal o salsa de soya para sazonar por dentro.", "Ácido (limón, vinagre, yogur) con medida: demasiado «cocina» la superficie.", "30 minutos a 12 horas según el corte; seca antes de sellar."],
+    errors:["Marinar pescado horas en limón: se hace ceviche sin querer."],
+    tip:"Nunca reutilices la marinada cruda como salsa sin hervirla." },
+  { id:'cocina-punto-de-la-carne', track:'cocina', cat:"🥩 Carnes y pescados", icon:"🌡️",
+    title:"Punto de la carne", sub:"Sin adivinar: tacto y reposo",
+    steps:["Toca tu palma: suave = cruda, firme = bien cocida; compara con la carne.", "Retira 3-5 grados antes: el calor residual sigue cocinando.", "Reposa siempre, tapada sin apretar."],
+    errors:["Cortar apenas sale para «ver el punto»: pierdes los jugos."],
+    tip:"Un termómetro de cocina cuesta poco y acierta siempre." },
+  { id:'cocina-deshebrar-carne', track:'cocina', cat:"🥩 Carnes y pescados", icon:"🍗",
+    title:"Deshebrar carne", sub:"Para tacos, tinga y rellenos",
+    steps:["Cocción lenta y húmeda hasta que ceda con tenedor.", "Deshebra en caliente, siguiendo la fibra.", "Mezcla con un poco de su caldo para que no se seque."],
+    errors:["Hervir fuerte: la carne se aprieta y queda correosa."],
+    tip:"Dos tenedores y paciencia: sale en hebras perfectas." },
+  { id:'cocina-camarones-en-su-punto', track:'cocina', cat:"🥩 Carnes y pescados", icon:"🦐",
+    title:"Camarones en su punto", sub:"Rosados y en forma de C",
+    steps:["Sartén caliente, una capa, 1-2 minutos por lado.", "Están cuando forman C; si forman O, se pasaron.", "Sal y ajo al final para que no se quemen."],
+    errors:["Cocinarlos «por seguridad» 5 minutos: quedan de goma."],
+    tip:"Sécalos bien o se cuecen en su agua." },
+  { id:'cocina-galletas-perfectas', track:'cocina', cat:"🍰 Repostería", icon:"🍪",
+    title:"Galletas perfectas", sub:"Bordes dorados, centro suave",
+    steps:["Mantequilla a temperatura ambiente, no derretida.", "Enfría la masa 30 minutos: se expanden menos.", "Saca cuando el centro aún se vea suave; termina fuera del horno."],
+    errors:["Hornear hasta que se vean «listas»: ya se pasaron."],
+    tip:"Una pizca de sal encima realza el chocolate." },
+  { id:'cocina-merengue-estable', track:'cocina', cat:"🍰 Repostería", icon:"🍥",
+    title:"Merengue estable", sub:"Brillante y que no llora",
+    steps:["Claras a temperatura ambiente, bol sin grasa.", "Azúcar de a poco, cuando ya espumaron.", "Bate hasta picos firmes y brillantes, sin pasarte."],
+    errors:["Azúcar toda de golpe: no monta igual."],
+    tip:"Una cucharadita de maicena ayuda en días húmedos." },
+  { id:'cocina-glaseado-de-queso-crema', track:'cocina', cat:"🍰 Repostería", icon:"🧁",
+    title:"Glaseado de queso crema", sub:"Firme para decorar",
+    steps:["Queso crema y mantequilla a temperatura ambiente.", "Azúcar glass tamizada, de a poco.", "Si queda suave, 20 minutos de frío lo firman."],
+    errors:["Batir de más: se aguada."],
+    tip:"Unas gotas de limón equilibran lo dulce." },
+  { id:'cocina-levaduras-sin-confusion', track:'cocina', cat:"🍰 Repostería", icon:"🍞",
+    title:"Levaduras sin confusión", sub:"Seca, fresca e instantánea",
+    steps:["La instantánea va directo a la harina.", "La seca activa se despierta en agua tibia con azúcar.", "7 g de seca ≈ 21 g de fresca para 500 g de harina."],
+    errors:["Agua caliente para «despertarla rápido»: la matas."],
+    tip:"Si no espuma en 10 minutos, esa levadura ya no sirve." },
+  { id:'cocina-mayonesa-casera', track:'cocina', cat:"🥘 Salsas y fondos", icon:"🥄",
+    title:"Mayonesa casera", sub:"Emulsión que no se corta",
+    steps:["Yema, mostaza, limón y sal en un bol estable.", "Aceite en hilo finísimo al principio, batiendo sin parar.", "Cuando espese, el aceite puede ir más rápido."],
+    errors:["Aceite de golpe al inicio: se corta seguro."],
+    tip:"Si se corta, empieza con otra yema y añade la cortada de a poco." },
+  { id:'cocina-pesto-verde-vivo', track:'cocina', cat:"🥘 Salsas y fondos", icon:"🌿",
+    title:"Pesto verde vivo", sub:"Sin que se oxide ni amargue",
+    steps:["Albahaca seca, ajo, piñones o nuez, parmesano y aceite.", "Pulsa corto: el calor de la licuadora lo oscurece.", "Cubre con una capa de aceite para guardarlo."],
+    errors:["Licuar hasta calentar: queda marrón y amargo."],
+    tip:"Blanquear la albahaca 5 segundos fija el verde." },
+  { id:'cocina-salsa-de-tomate-base', track:'cocina', cat:"🥘 Salsas y fondos", icon:"🍅",
+    title:"Salsa de tomate base", sub:"La madre de mil platos",
+    steps:["Ajo en aceite tibio, tomate triturado y sal.", "Fuego bajo 20-30 minutos hasta que el aceite asome.", "Albahaca y un toque de azúcar si el tomate está ácido."],
+    errors:["Fuego fuerte y prisa: sabe a lata."],
+    tip:"Congela en porciones: cena resuelta cualquier día." }
 ];
 function tutorialDone() {
   const d = State.extras.tutorialsDone;
@@ -3234,9 +3484,19 @@ function viewTutorials() {
           t.errors.map(e => '<li>' + esc(e) + '</li>').join('') + '</ul></div>';
       if (t.tip)
         h += '<p class="tutorial-tip">🦭 <strong>Consejo de la foquita:</strong> ' + esc(t.tip) + '</p>';
-      h += '<button type="button" class="btn ' + (isDone ? 'btn-soft' : 'btn-primary') + ' btn-small" ' +
+      const idx = TUTORIALS.indexOf(t);
+      const nextT = TUTORIALS.slice(idx + 1).find(x => !done[x.id]);
+      h += '<p class="tutorial-practice">🎯 <strong>Para practicar:</strong> ' +
+        (t.track === 'app'
+          ? 'hazlo ahora mismo en la app, con una receta tuya, y luego márcalo completado.'
+          : 'pruébalo hoy en algo sencillo y anota cómo salió en tu Diario.') + '</p>';
+      h += '<div class="tutorial-detail-actions">' +
+        '<button type="button" class="btn ' + (isDone ? 'btn-soft' : 'btn-primary') + ' btn-small" ' +
         'data-action="tutorial-done" data-id="' + esc(t.id) + '">' +
-        (isDone ? 'Marcar como no completado' : '✅ Marcar como completado') + '</button>';
+        (isDone ? 'Marcar como no completado' : '✅ Marcar como completado') + '</button>' +
+        (nextT ? '<button type="button" class="btn btn-soft btn-small" data-action="tutorial-continue" data-id="' +
+          esc(nextT.id) + '">Siguiente: ' + esc(nextT.title) + ' →</button>' : '') +
+        '</div>';
       h += '</details>';
     }
     h += '</section>';
@@ -3249,11 +3509,30 @@ function viewTutorials() {
     esc(AI_CREDIT) + ' · Mi Recetario v' + CONFIG.APP_VERSION + '</p></div>';
   return h;
 }
+function stopTutorialVideo(card) {
+  const box = card.querySelector('.tutorial-video');
+  if (!box) return;
+  const iframe = box.querySelector('iframe');
+  if (!iframe) return;
+  const yt = box.dataset.yt;
+  const title = (card.querySelector('summary strong') || {}).textContent || 'tutorial';
+  box.innerHTML = '<button type="button" class="tutorial-play" data-action="tutorial-video" data-yt="' +
+    esc(yt) + '" aria-label="Ver video: ' + esc(title) + '">' +
+    '<img src="https://i.ytimg.com/vi/' + esc(yt) + '/hqdefault.jpg" alt="" loading="lazy">' +
+    '<span class="tutorial-play-btn">▶</span></button>';
+}
 function bindTutorials() {
   document.querySelectorAll('.tutorial').forEach(card => {
     card.addEventListener('toggle', () => {
-      if (card.open && typeof Mascot !== 'undefined')
-        Mascot.react('happy', 'Buena elección 🎓 Léelo con calma y márcalo al terminar.', '🎓');
+      if (card.open) {
+        document.querySelectorAll('.tutorial[open]').forEach(other => {
+          if (other !== card) other.open = false;
+        });
+        if (typeof Mascot !== 'undefined')
+          Mascot.react('happy', 'Buena elección 🎓 Léelo con calma y márcalo al terminar.', '🎓');
+      } else {
+        stopTutorialVideo(card);
+      }
     });
   });
   const input = byId('tutSearch');
@@ -3291,25 +3570,26 @@ const Mascot = {
   tipIndex: 0, bubbleOpen: false, greeted: false, idleTimer: null,
   svg() {
     return '<svg viewBox="0 0 120 120" class="mascot-svg" aria-hidden="true">' +
-      '<ellipse cx="60" cy="86" rx="34" ry="28" fill="#8fa3ad"/>' +
-      '<ellipse cx="60" cy="92" rx="22" ry="19" fill="#fdf3e3"/>' +
-      '<path class="mascot-flipper-l" d="M28 82 q-16 4 -18 18 q12 6 22 -4 z" fill="#7d939f"/>' +
-      '<path class="mascot-flipper-r" d="M92 82 q16 4 18 18 q-12 6 -22 -4 z" fill="#7d939f"/>' +
-      '<circle cx="60" cy="48" r="30" fill="#a7bcc4"/>' +
-      '<ellipse cx="60" cy="58" rx="16" ry="12" fill="#fdf3e3"/>' +
-      '<circle cx="42" cy="56" r="5" fill="#f6b8c1" opacity=".8"/>' +
-      '<circle cx="78" cy="56" r="5" fill="#f6b8c1" opacity=".8"/>' +
-      '<g class="mascot-eyes"><circle cx="49" cy="46" r="3.6" fill="#33302b"/><circle cx="71" cy="46" r="3.6" fill="#33302b"/>' +
-      '<circle cx="50.4" cy="44.6" r="1.2" fill="#fff"/><circle cx="72.4" cy="44.6" r="1.2" fill="#fff"/></g>' +
-      '<ellipse cx="60" cy="54" rx="4.4" ry="3.2" fill="#5b4a3f"/>' +
-      '<path d="M60 57 q0 4 -5 4 M60 57 q0 4 5 4" stroke="#5b4a3f" stroke-width="2" fill="none" stroke-linecap="round"/>' +
-      '<path d="M40 30 a13 11 0 0 1 8-13 a15 12 0 0 1 24 0 a13 11 0 0 1 8 13 z" fill="#fff"/>' +
-      '<rect x="40" y="28" width="40" height="9" rx="4" fill="#fff" stroke="#ead9c2"/>' +
-      '<path d="M52 66 q8 6 16 0 l-3 10 q-5 3 -10 0 z" fill="#e8836b"/>' +
-      '<path d="M44 56 l-12 -3 M44 60 l-12 2 M76 56 l12 -3 M76 60 l12 2" stroke="#c9b8a3" stroke-width="1.6" stroke-linecap="round"/>' +
-      '<path class="mascot-tail" d="M84 104 q18 2 24 -10 q-14 -4 -24 2 z" fill="#7d939f"/>' +
-      '<g class="mascot-spoon"><rect x="98" y="52" width="5" height="34" rx="2.5" fill="#b07a4f" transform="rotate(18 100 69)"/>' +
-      '<ellipse cx="106" cy="46" rx="8" ry="11" fill="#d9a066" transform="rotate(18 106 46)"/></g>' +
+      '<path class="mascot-tail" d="M88 96 q20 -2 24 -20 q2 16 -6 24 q10 0 12 -12 q4 18 -12 24 q-12 4 -20 -4 z" fill="#9aa7ad" stroke="#5b4a3f" stroke-width="2.4" stroke-linejoin="round"/>' +
+      '<path d="M34 104 q-4 -34 22 -44 q30 -10 44 12 q10 16 2 32 z" fill="#b9c2c6" stroke="#5b4a3f" stroke-width="2.4"/>' +
+      '<path d="M40 72 q22 10 44 2 l4 14 q-26 10 -50 -2 z" fill="#fff" stroke="#5b4a3f" stroke-width="2.2"/>' +
+      '<circle cx="54" cy="46" r="27" fill="#c3ccd0" stroke="#5b4a3f" stroke-width="2.4"/>' +
+      '<circle cx="70" cy="52" r="1.8" fill="#8d9aa0"/><circle cx="76" cy="58" r="1.8" fill="#8d9aa0"/><circle cx="66" cy="60" r="1.5" fill="#8d9aa0"/>' +
+      '<g class="mascot-eyes"><circle cx="46" cy="44" r="3.4" fill="#33302b"/><circle cx="64" cy="44" r="3.4" fill="#33302b"/>' +
+      '<circle cx="47.3" cy="42.7" r="1.1" fill="#fff"/><circle cx="65.3" cy="42.7" r="1.1" fill="#fff"/></g>' +
+      '<ellipse cx="55" cy="52" rx="4.6" ry="3.4" fill="#4a3d34"/>' +
+      '<path d="M55 55 q0 4 -5 4 M55 55 q0 4 5 4" stroke="#4a3d34" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M38 52 l-11 -2 M38 56 l-11 2 M72 52 l11 -2 M72 56 l11 2" stroke="#8d7a68" stroke-width="1.7" stroke-linecap="round"/>' +
+      '<circle cx="36" cy="58" r="4.6" fill="#f2b8c6" opacity=".85"/><circle cx="74" cy="58" r="4.6" fill="#f2b8c6" opacity=".85"/>' +
+      '<path d="M34 28 q-4 -16 10 -18 q2 -8 12 -8 q10 0 12 8 q14 2 10 18 q-22 -6 -44 0 z" fill="#fff" stroke="#5b4a3f" stroke-width="2.4" stroke-linejoin="round"/>' +
+      '<path d="M44 18 q12 6 24 0" stroke="#5b4a3f" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+      '<path class="mascot-flipper-l" d="M36 78 q-16 2 -18 16 q10 8 22 0 z" fill="#a7b4ba" stroke="#5b4a3f" stroke-width="2.2"/>' +
+      '<g class="mascot-whisk"><rect x="14" y="52" width="6" height="16" rx="3" fill="#d9a066" stroke="#5b4a3f" stroke-width="1.8" transform="rotate(24 17 60)"/>' +
+      '<path d="M22 66 q-8 14 2 24 M26 64 q-2 16 6 24 M30 62 q4 14 10 20" stroke="#7d939f" stroke-width="2.2" fill="none" stroke-linecap="round"/></g>' +
+      '<path d="M14 92 h52 q-2 18 -26 18 q-24 0 -26 -18 z" fill="#f0a8a0" stroke="#5b4a3f" stroke-width="2.4"/>' +
+      '<ellipse cx="40" cy="92" rx="26" ry="5" fill="#fdf3e3" stroke="#5b4a3f" stroke-width="2"/>' +
+      '<path d="M40 104 c-6 -6 -14 1 -7 7 l7 5 7 -5 c7 -6 -1 -13 -7 -7z" fill="#c96f5a"/>' +
+      '<path class="mascot-flipper-r" d="M84 80 q16 4 14 18 q-12 6 -22 -4 z" fill="#a7b4ba" stroke="#5b4a3f" stroke-width="2.2"/>' +
       '</svg>';
   },
   ensure() {
