@@ -835,3 +835,17 @@ html[data-animations="off"] .mascot-flipper-r,html[data-animations="off"] .masco
 .tutorial-practice{background:var(--accent-soft);border-radius:14px;padding:12px 16px;line-height:1.55;color:var(--text-2);margin:14px 0}
 .tutorial-detail-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
 .mascot-whisk{transform-origin:20px 64px;animation:mascot-wave 1.8s ease-in-out infinite}
+
+/* ---------- Arreglos tras prueba en vivo v7.13.1 ---------- */
+.mascot-bubble{position:relative;max-width:min(290px,calc(100vw - 40px));font-size:.95rem}
+.mascot-close{position:absolute;top:6px;right:10px;font-size:1.25rem;line-height:1;color:var(--text-3);padding:2px 6px}
+.mascot-bubble p{padding-right:18px}
+.fab{right:104px}
+.view-root{padding-bottom:110px}
+.tutorial[open ] .tutorial-thumb{display:none}
+.tutorial summary{list-style:none}
+.tutorial summary::-webkit-details-marker{display:none}
+.brand-version{white-space:nowrap;font-size:.78rem}
+@media(max-width:640px){.fab{right:100px}}
+
+.plan-select{flex:1;min-width:0;width:100%;min-height:44px;text-overflow:ellipsis}

@@ -1,5 +1,13 @@
 # Cambios
 
+## v7.14.0
+
+- Videos verificados en 49 de los 50 tutoriales nuevos (67 de 68 técnicas con video y créditos); «Leer la receta completa» queda con guía escrita.
+- Semana: desplegables con nombre completo, categoría y tiempo.
+- Batidor de la foquita más grande y marcado.
+
+- Arreglos tras probar la web en vivo: globito de la foquita con × para cerrarlo sin apagarla, se cierra al cambiar de sección y tapa menos; botón flotante + ya no se encima con la foquita; sin miniatura duplicada al abrir un tutorial ni doble flecha; «1 porción» en singular; versión de la barra lateral en una línea.
+
 ## v7.13.0
 
 - 50 tutoriales nuevos de cocina (76 en total): básicos, huevos, masas, cortes, fuego, arroces y pastas, verduras, carnes y pescados, repostería y salsas, cada uno con pasos, error común y consejo.
