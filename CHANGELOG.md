@@ -1,5 +1,11 @@
 # Cambios
 
+## v7.12.0
+
+- La foquita vive ahora a la derecha (arrastrable, y se quita en Ajustes → Apariencia → Foquita ayudante).
+- La foquita reacciona a lo que haces: cocinar, avanzar pasos, poner temporizadores y cuando suenan, abrir y completar tutoriales, favoritas, compras, plan, respaldos y más, con emociones y globitos.
+- Tutoriales con logros (Primer paso, En racha, Domina la app, Manos a la obra, Foquita chef) y la Ruta de la foquita con tus próximos 3.
+
 ## v7.11.0
 
 - Tutoriales pulidos: buscador, filtros por pista/pendientes/completados/con video, miniaturas de video, progreso por pista y «Seguir donde ibas».

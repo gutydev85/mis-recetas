@@ -13,7 +13,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.11.0',
+  APP_VERSION: '7.12.0',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -1256,6 +1256,8 @@ const Timers = {
     this.list.push(t);
     this.persist(); this.startLoop(); this.renderBar(); this.renderCookTimers();
     Toast.show('Temporizador de ' + formatTime(seconds) + ' iniciado', Icons.clock);
+    if (typeof Mascot !== 'undefined')
+      Mascot.react('think', 'Temporizador de ' + formatTime(seconds) + ' en marcha. Yo vigilo el reloj ⏲️', '⏲️');
     return t;
   },
   remaining(t) {
@@ -1288,6 +1290,8 @@ const Timers = {
         this.list = this.list.filter(x => x.id !== t.id);
         changed = true;
         notifyTimerDone('¡Tiempo! ' + t.name);
+        if (typeof Mascot !== 'undefined')
+          Mascot.react('wow', '¡Tiempo! ' + t.name + ' ⏰ A revisar la cocina.', '⏰⭐', true);
       }
     });
     if (changed) { this.persist(); this.renderBar(); this.renderCookTimers(); }
@@ -3118,6 +3122,24 @@ function tutorialDone() {
   const d = State.extras.tutorialsDone;
   return (d && typeof d === 'object') ? d : {};
 }
+function tutorialAchievements(done, doneCount, total) {
+  const trackDone = id => TUTORIALS.filter(t => t.track === id).every(t => done[t.id]);
+  const badges = [
+    ['🌱 Primer paso', doneCount >= 1],
+    ['🔥 En racha (5)', doneCount >= 5],
+    ['📱 Domina la app', trackDone('app')],
+    ['🍳 Manos a la obra (9 técnicas)', TUTORIALS.filter(t => t.track === 'cocina' && done[t.id]).length >= 9],
+    ['🏆 Foquita chef', doneCount === total]
+  ];
+  const next3 = TUTORIALS.filter(t => !done[t.id]).slice(0, 3);
+  return '<div class="tutorial-achievements" aria-label="Logros">' +
+    badges.map(([l, ok]) => '<span class="badge' + (ok ? ' badge-done' : ' badge-locked') + '">' +
+      (ok ? '' : '🔒 ') + l + '</span>').join('') + '</div>' +
+    (next3.length
+      ? '<p class="tutorial-route"><strong>🧭 Ruta de la foquita:</strong> ' +
+        next3.map(t => esc(t.title)).join(' → ') + '</p>'
+      : '<p class="tutorial-route"><strong>🧭 Ruta completada.</strong> Ahora a inventar tus propias técnicas.</p>');
+}
 function tutorialMeta(t) {
   const mins = t.track === 'app' ? 2 : 5;
   return { mins, level: t.track === 'app' ? 'Guía' : 'Técnica' };
@@ -3153,7 +3175,7 @@ function viewTutorials() {
       ? '<button type="button" class="btn btn-soft" data-action="tutorial-continue" data-id="' +
         esc(nextPending.id) + '">Seguir donde ibas: ' + esc(nextPending.title) + '</button>'
       : '') +
-    '</p></div></section>';
+    '</p>' + tutorialAchievements(done, doneCount, total) + '</div></section>';
   h += '<div class="tutorial-controls">' +
     '<div class="search-box">' + Icons.search +
     '<input type="search" id="tutSearch" placeholder="Buscar un tutorial… (ej. cebolla, nube, amasado)" value="' +
@@ -3228,6 +3250,12 @@ function viewTutorials() {
   return h;
 }
 function bindTutorials() {
+  document.querySelectorAll('.tutorial').forEach(card => {
+    card.addEventListener('toggle', () => {
+      if (card.open && typeof Mascot !== 'undefined')
+        Mascot.react('happy', 'Buena elección 🎓 Léelo con calma y márcalo al terminar.', '🎓');
+    });
+  });
   const input = byId('tutSearch');
   if (!input) return;
   input.addEventListener('input', () => {
@@ -3328,6 +3356,66 @@ const Mascot = {
     if (el) el.classList.remove('sleeping');
     this.armIdle();
   },
+  lastReact: 0,
+  react(mood, msg, burst, force) {
+    if (State.extras.mascot === false) return;
+    const now = Date.now();
+    if (!force && now - this.lastReact < 7000) return;
+    this.lastReact = now;
+    const el = this.ensure();
+    el.hidden = false;
+    this.wake();
+    el.classList.remove('mood-happy','mood-wow','mood-love','mood-think','celebrating');
+    void el.offsetWidth;
+    el.classList.add('mood-' + (mood || 'happy'), 'celebrating');
+    const hearts = byId('mascotHearts');
+    if (hearts) hearts.innerHTML = (burst || '💛').split('').map(c => '<span>' + c + '</span>').join('');
+    if (msg) {
+      const b = byId('mascotBubble');
+      if (b) {
+        this.bubbleOpen = true;
+        b.hidden = false;
+        b.innerHTML = '<p id="mascotTip">' + esc(msg) + '</p>' +
+          '<div class="mascot-actions">' +
+          '<button type="button" class="btn btn-primary btn-small" data-action="mascot-tutorials">🎓 Tutoriales</button>' +
+          '<button type="button" class="btn btn-ghost btn-small" data-action="mascot">Cerrar</button></div>';
+        clearTimeout(this._bubbleTimer);
+        this._bubbleTimer = setTimeout(() => this.hideBubble(), 6500);
+      }
+    }
+    setTimeout(() => {
+      el.classList.remove('celebrating');
+      if (hearts) hearts.innerHTML = '';
+    }, 1800);
+  },
+  reactFor(action, el) {
+    const R = {
+      'cook': ['wow','¡A cocinar! Yo te acompaño paso a paso 🍳','🍳🔥'],
+      'cook-resume': ['happy','Seguimos donde íbamos, ¡tú puedes! 💪','🍳'],
+      'cook-next': ['happy','¡Bien! Siguiente paso, sin prisa 🦭','⭐'],
+      'cook-voice': ['wow','Te escucho: di «siguiente» cuando termines el paso 🎤','🎤'],
+      'timer-start': ['think','Temporizador en marcha. Yo vigilo el reloj ⏲️','⏲️'],
+      'start-detected-timer': ['think','Cronómetro puesto. Te aviso en cuanto suene ⏲️','⏲️'],
+      'cook-quick-timer': ['think','Cronómetro puesto. Te aviso en cuanto suene ⏲️','⏲️'],
+      'tutorial-video': ['wow','¡Buena elección! Mira la técnica y luego a practicar 🎬','🎬⭐'],
+      'tutorial-continue': ['happy','Seguimos aprendiendo, paso a pasito 🎓','🎓'],
+      'start-tour': ['wow','¡Sígueme! Te enseño la casa 🦭','⭐'],
+      'new-recipe': ['wow','¿Nueva receta? ¡Me encanta! Cuéntamela toda 📝','📝'],
+      'toggle-fav': ['love','¡A favoritas! Esa receta te quedó en el corazón 💛','💛💛'],
+      'surprise': ['wow','¡Sorpresa! A ver qué nos tocó cocinar 🎲','🎲⭐'],
+      'add-shopping': ['happy','A la lista de compras, sin duplicar 🛒','🛒'],
+      'plan-add': ['happy','Semana organizada, mente tranquila 📅','📅'],
+      'plan-to-shopping': ['happy','Compra de la semana generada 🛒','🛒⭐'],
+      'export': ['love','Respaldo exportado. Tus recetas, a salvo 💾','💾💛'],
+      'cloud-sync': ['happy','Sincronizando con tu nube ☁️','☁️'],
+      'share-recipe': ['love','Compartir recetas es compartir cariño 💌','💌'],
+      'delete-recipe': ['think','A la papelera por 30 días, por si cambias de idea 🗑️',''],
+      'trash-restore': ['happy','¡Receta rescatada! 🎉','⭐'],
+      'open-recipe': ['happy','Esa se ve deliciosa… ¿la cocinamos? 🍽️','🍽️']
+    };
+    const r = R[action];
+    if (r) this.react(r[0], r[1], r[2]);
+  },
   celebrate() {
     const el = this.ensure();
     if (State.extras.mascot === false) return;
@@ -3341,7 +3429,7 @@ const Mascot = {
   },
   bindDrag(el) {
     try {
-      const pos = JSON.parse(localStorage.getItem('mr_mascot_pos') || 'null');
+      const pos = JSON.parse(localStorage.getItem('mr_mascot_pos2') || 'null');
       if (pos && typeof pos.left === 'number') {
         el.style.left = Math.min(pos.left, innerWidth - 90) + 'px';
         el.style.top = Math.min(pos.top, innerHeight - 110) + 'px';
@@ -3369,7 +3457,7 @@ const Mascot = {
       if (drag && drag.moved) {
         el.classList.remove('dragging');
         try {
-          localStorage.setItem('mr_mascot_pos',
+          localStorage.setItem('mr_mascot_pos2',
             JSON.stringify({ left: el.offsetLeft, top: el.offsetTop }));
         } catch (e) { /* almacenamiento no disponible */ }
         btn.dataset.dragged = '1';
@@ -4779,6 +4867,7 @@ async function handleActionClick(e) {
   }
   const action = el.dataset.action;
   const id = el.dataset.id;
+  if (typeof Mascot !== 'undefined') Mascot.reactFor(action, el);
   const recipe = id ? recipeById(id) : State.recipe;
   switch (action) {
     case 'nav': goView(el.dataset.view); break;

@@ -817,3 +817,16 @@ html[data-animations="off"] .mascot-flipper-r,html[data-animations="off"] .masco
 .mascot-tail{transform-origin:86px 104px;animation:mascot-wave 2.2s ease-in-out infinite}
 .mascot-spoon{transform-origin:100px 80px;animation:mascot-wave 2.6s ease-in-out infinite}
 @media(max-width:640px){.tutorial-hero-seal{width:92px;height:92px;flex-basis:92px}.tutorial-thumb{width:68px;height:44px;flex-basis:68px}}
+
+/* ---------- Foquita a la derecha, con emociones ---------- */
+.mascot{left:auto;right:14px;align-items:flex-end}
+.mascot-bubble{border-radius:20px 20px 6px 20px}
+.mascot-hearts{left:auto;right:8px}
+.mascot-zzz{right:auto;left:-4px}
+.mascot.mood-wow .mascot-eyes{transform:scale(1.35)}
+.mascot.mood-love .mascot-eyes{transform:scaleY(.25)}
+.mascot.mood-think .mascot-btn{animation:mascot-think 1.2s ease-in-out infinite}
+@keyframes mascot-think{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg) translateY(-3px)}}
+.tutorial-achievements{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+.badge-locked{opacity:.55}
+.tutorial-route{margin-top:12px!important;color:var(--text-2);line-height:1.55}

@@ -62,7 +62,7 @@ const App = loadApp();
 const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 
 test('versión de la app', () => {
-  assert.equal(App.version, '7.11.0');
+  assert.equal(App.version, '7.12.0');
   assert.equal(App.backupVersion, 5.4);
 });
 
@@ -476,4 +476,12 @@ test('tutoriales con búsqueda/filtros y foquita arrastrable que celebra', () =>
   assert.match(src, /bindDrag/);
   assert.match(src, /celebrate\(\)/);
   assert.match(src, /MASCOT_CONTEXT/);
+});
+
+test('foquita reacciona a acciones y tutoriales tienen logros', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(src, /reactFor/);
+  assert.match(src, /tutorialAchievements/);
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.mascot\{left:auto;right:14px/);
 });
