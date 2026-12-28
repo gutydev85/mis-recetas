@@ -7,7 +7,7 @@
 **Tu recetario personal en el navegador: cocina paso a paso, con voz, sin cuentas y sin perder tus recetas.**
 
 [![Abrir la app](https://img.shields.io/badge/Abrir_la_app-gutydev85.github.io-b04a58?style=for-the-badge)](https://gutydev85.github.io/mis-recetas/)
-[![Versión](https://img.shields.io/badge/versi%C3%B3n-7.8.2-8a5a2b?style=flat-square)](https://github.com/gutydev85/mis-recetas/releases)
+[![Versión](https://img.shields.io/badge/versi%C3%B3n-7.9.0-8a5a2b?style=flat-square)](https://github.com/gutydev85/mis-recetas/releases)
 [![PWA](https://img.shields.io/badge/PWA-instalable_y_offline-527a4a?style=flat-square)](https://gutydev85.github.io/mis-recetas/)
 [![Privacidad](https://img.shields.io/badge/privacidad-local_por_defecto-7e8a90?style=flat-square)](privacidad.html)
 [![Hecho con IA](https://img.shields.io/badge/hecho_con_IA-Muse-c94f6d?style=flat-square)](#cr%C3%A9ditos)
@@ -29,6 +29,7 @@ Guarda tus recetas, ajusta las porciones con fracciones exactas, planifica la se
 | 📅 **Plan semanal** | Asigna recetas por día, repite la semana anterior y genera su compra |
 | 🔒 **Privado por defecto** | Sin cuentas ni analíticas; nube opcional en tu propio Drive |
 | 📱 **PWA offline** | Se instala en el celular y funciona sin internet |
+| 🎓 **Tutoriales** | Guías paso a paso dentro de la app |
 
 ## Funciones
 
@@ -93,7 +94,7 @@ npm run check
 
 ---
 
-✦ Hecho con IA · Muse · Mi Recetario v7.8.2
+✦ Hecho con IA · Muse · Mi Recetario v7.9.0
 
 ## Créditos
 

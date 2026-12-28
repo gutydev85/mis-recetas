@@ -1,4 +1,4 @@
-/* Mi Recetario v7.8.2 — nube con sesión recordada y guardado
+/* Mi Recetario v7.9.0 — nube con sesión recordada y guardado
    automático. Antes: papelera, compras por pasillo, plan que se
    repite y nube opcional en Google Drive. Antes: tarjetas corregidas, historial, borrador
    persistente y compras que se suman. Antes: rework completo (dashboard, plan semanal, compras
@@ -13,7 +13,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.8.2',
+  APP_VERSION: '7.9.0',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -332,6 +332,7 @@ function defaultExtras() {
     palette: 'durazno', uiStyle: 'redondeada', customColor: '',
     fontStyle: 'redondeada', bgStyle: 'degradado', animations: true, cardSize: 'normal',
     homeSections: { hero: true, stats: true, recent: true, favs: true, fast: true, tools: true },
+    tutorialsDone: {},
     startView: 'home', cookText: 'normal', photoShape: 'ancha', shadows: true,
     trash: [], planHistory: {}
   };
@@ -874,6 +875,7 @@ const Storage = {
     if (!['normal','grande','enorme'].includes(ex.cookText)) ex.cookText = 'normal';
     if (!['ancha','cuadrada','alta'].includes(ex.photoShape)) ex.photoShape = 'ancha';
     ex.shadows = ex.shadows !== false;
+    if (!ex.tutorialsDone || typeof ex.tutorialsDone !== 'object') ex.tutorialsDone = {};
     ex.fontScale = Number.isFinite(ex.fontScale)
       ? Math.max(0.85, Math.min(1.3, ex.fontScale)) : 1;
     ex.userName = cleanUserName(ex.userName);
@@ -1469,12 +1471,12 @@ function navHtml() {
    puede enlazar. Sin servidor, el hash es la ruta que GitHub Pages respeta. */
 const ROUTE_NAMES = {
   home: 'inicio', recipes: 'recetas', shopping: 'compras', planner: 'semana',
-  journal: 'diario', settings: 'ajustes', tools: 'herramientas', attempts: 'intentos'
+  journal: 'diario', settings: 'ajustes', tools: 'herramientas', attempts: 'intentos', tutorials: 'tutoriales'
 };
 const VIEW_TITLES = {
   home: 'Inicio', recipes: 'Recetas', shopping: 'Lista de compras',
   planner: 'Plan semanal', journal: 'Diario', settings: 'Ajustes',
-  tools: 'Herramientas', attempts: 'Mis intentos', editor: 'Editar receta',
+  tools: 'Herramientas', attempts: 'Mis intentos', tutorials: 'Tutoriales', editor: 'Editar receta',
   noteEditor: 'Nota'
 };
 function routeHash(view) {
@@ -1550,7 +1552,7 @@ function render() {
     home: viewHome, recipes: viewRecipes, detail: viewDetail,
     editor: viewEditor, shopping: viewShopping, planner: viewPlanner,
     journal: viewJournal, noteEditor: viewNoteEditor, attempts: viewAttempts,
-    tools: viewTools, settings: viewSettings
+    tools: viewTools, settings: viewSettings, tutorials: viewTutorials
   };
   root.innerHTML = (views[State.view] || viewHome)();
   if (!Timers.list.some(t => !t.pausedRemaining)) document.title = baseTitle();
@@ -1683,6 +1685,7 @@ function viewHome() {
     toolCard('shopping', Icons.cart, 'Lista de compras', 'Ingredientes de varias recetas en una lista') +
     toolCard('tools', Icons.scale, 'Conversor y estadísticas', 'Temperaturas, tazas, gramos y tu actividad') +
     toolCard('attempts', Icons.chart, 'Mis intentos', 'Lo que ya cocinaste, con foto y nota') +
+    toolCard('tutorials', Icons.book || Icons.chart, 'Tutoriales', 'Guías paso a paso para sacarle jugo a la app') +
     '</div></section>';
   h += '<p style="text-align:center;color:var(--text-3);margin:38px 0 6px;font-weight:650">' +
     esc(AI_CREDIT) + ' · Mi Recetario v' + CONFIG.APP_VERSION + '</p>';
@@ -2854,6 +2857,299 @@ function trashSettingsHtml() {
   return h + '</section>';
 }
 
+
+/* ================= Vista: tutoriales ================= */
+const TUTORIAL_TRACKS = [
+  { id: 'app', icon: '📱', title: 'Usa la app', sub: 'Guías cortas para sacarle jugo a Mi Recetario' },
+  { id: 'cocina', icon: '🍳', title: 'Aprende a cocinar', sub: 'Técnicas paso a paso, con video cuando lo hay' }
+];
+/* Cada tutorial: id, pista, categoría, icono, título, resumen, pasos,
+   errores comunes, consejo de la foquita y, si Foca ya eligió video,
+   { youtube: id, canal, url } para incrustarlo con sus créditos.
+   Sin video todavía: se muestra el texto y «Video próximamente». */
+const TUTORIALS = [
+  { id:'app-primeros-pasos', track:'app', cat:'Empieza aquí', icon:'🌱',
+    title:'Primeros pasos', sub:'Instala la app y crea tu primera receta',
+    steps:['Abre la app en tu navegador y, si te lo ofrece, toca «Instalar app» para tenerla en tu pantalla de inicio. Funciona sin internet.',
+      'Toca el botón + para crear tu primera receta: nombre, foto, ingredientes y pasos. El borrador se guarda solo.',
+      '¿Ya tienes un respaldo? Impórtalo desde Ajustes → Importar respaldo y recuperas todo.'],
+    errors:['Cerrar el editor sin guardar: no pasa nada, el borrador se guarda solo en tu dispositivo.'],
+    tip:'Empieza con una receta que ya te sepas de memoria; así aprendes la app sin pelear con la receta.' },
+  { id:'app-recetas', track:'app', cat:'Empieza aquí', icon:'📝',
+    title:'Crear y editar recetas', sub:'Foto, porciones, pegado desde texto y más',
+    steps:['En el editor puedes añadir foto o video, categoría, etiquetas, dificultad y tiempo.',
+      'Escribe los ingredientes uno por línea con su cantidad: la app entiende fracciones como 1/2 o 1 1/2.',
+      '¿La receta está en un mensaje o página? Pégala con «Pegar desde texto» y la app la separa en ingredientes y pasos.',
+      'Al abrir la receta puedes cambiar las porciones (×½, ×2, ×3) y las cantidades se ajustan solas.'],
+    errors:['Escribir «un poco de sal» sin cantidad: está bien, pero no se escalará al cambiar porciones.'],
+    tip:'Pon el tiempo total de la receta: así aparece en «Rápidas» cuando tienes prisa.' },
+  { id:'app-cocinar', track:'app', cat:'Cocina con la app', icon:'🍳',
+    title:'Cocinar paso a paso', sub:'Temporizadores, voz alta y comandos de voz',
+    steps:['En una receta toca «Cocinar ahora»: verás la mise en place y los pasos en grande, deslizando para avanzar.',
+      'Si un paso dice «hornea 30 minutos», aparece un botón de temporizador. Puedes tener varios a la vez.',
+      'Activa «Leer pasos en voz alta» en Ajustes para escuchar cada paso.',
+      'Los comandos de voz son opcionales: actívalos en Ajustes → Cocina y avisos. Di «siguiente», «temporizador de diez minutos» o «ayuda».'],
+    errors:['Hablarle a la app sin activar la voz en Ajustes: viene apagada por defecto, porque es un servicio de tu navegador.'],
+    tip:'Con las manos llenas de harina, la voz es tu mejor amiga: «siguiente» y a seguir.' },
+  { id:'app-compras-plan', track:'app', cat:'Cocina con la app', icon:'🛒',
+    title:'Lista de compras y plan semanal', sub:'Compra de la semana sin duplicados',
+    steps:['Desde una receta, añade sus ingredientes a la compra: las cantidades compatibles se suman solas (200 g + 300 g = 500 g).',
+      'La lista se ordena por pasillo: frutas y verduras, carnes, lácteos, panadería, despensa y congelados.',
+      'En el Plan semanal asigna recetas a cada día y genera la compra de toda la semana de una vez.',
+      '¿Semana parecida a la anterior? Usa «Repetir la semana anterior» y listo.'],
+    errors:['Generar la compra dos veces no duplica: reemplaza lo pendiente del plan.'],
+    tip:'Tacha en la tienda con una mano y comparte lo que falta con quien vaya contigo.' },
+  { id:'app-encontrar', track:'app', cat:'Cocina con la app', icon:'🔎',
+    title:'Encontrar qué cocinar', sub:'Buscador, filtros y «qué puedo cocinar con…»',
+    steps:['El buscador ignora acentos: «cafe» encuentra «café». Filtra por categoría, favoritas o rápidas.',
+      'En Recetas escribe los ingredientes que tienes (pollo, limón, ajo) y la app ordena por coincidencias.',
+      'En el inicio, «Sorpréndeme» elige una receta al azar cuando no sabes qué hacer.'],
+    errors:['Buscar con demasiadas palabras: prueba con el ingrediente principal.'],
+    tip:'El viernes de «qué hay en el refri» es para «qué puedo cocinar con…».' },
+  { id:'app-nube', track:'app', cat:'Tus datos', icon:'☁️',
+    title:'Respaldo y nube opcional', sub:'No pierdas tus recetas al cambiar de teléfono',
+    steps:['Tus recetas viven en tu dispositivo. Exporta un respaldo desde Ajustes de vez en cuando; la app te lo recuerda cada 30 días.',
+      'Si quieres sincronizar celular y computadora, activa la nube en Ajustes → Nube (opcional) con tu cuenta de Google: el respaldo se guarda en tu propio Drive.',
+      'Con «Mantener sesión iniciada» y «Guardado automático», los cambios se suben solos.',
+      'Si borras una receta por error, está 30 días en Ajustes → Papelera.'],
+    errors:['Cambiar de teléfono sin respaldo ni nube: las recetas viven en cada dispositivo.'],
+    tip:'Un respaldo al mes y duermes tranquilo.' },
+  { id:'app-personalizar', track:'app', cat:'Tus datos', icon:'🎨',
+    title:'Personalizar la app', sub:'Color, interfaz, fondo y secciones del inicio',
+    steps:['En Ajustes → Apariencia elige tema claro u oscuro, color principal o tu propio color, y tipografía.',
+      'Cambia la interfaz (redondeada, clásica o compacta), el fondo y el tamaño de las tarjetas y su foto.',
+      'Muestra u oculta secciones del inicio y elige a qué vista abrir la app.',
+      'Tu nombre hace que el inicio te salude: «Buenas tardes, Nombre, ¿qué cocinamos hoy?»'],
+    errors:['Ninguno: todo se puede deshacer volviendo a Ajustes.'],
+    tip:'Prueba el tema oscuro de noche y el claro de día, o deja que el sistema decida.' },
+  { id:'app-reportes', track:'app', cat:'Tus datos', icon:'🐞',
+    title:'Errores e ideas', sub:'Cuéntanos qué falló o qué mejorarías',
+    steps:['En Ajustes → Errores e ideas elige Error o Idea, escribe título y descripción.',
+      'Envíalo con Gmail, por correo, copiando el texto o abriéndolo en GitHub. Nada se envía sin que tú lo revises.',
+      'No incluyas contraseñas ni datos personales en tu reporte.'],
+    errors:['Reportar sin decir en qué pantalla pasó: cuéntanos el paso a paso y lo encontramos antes.'],
+    tip:'Las ideas de quienes cocinan con la app son las que mejor quedan.' },
+
+  { id:'cocina-mezclar-batir', track:'cocina', cat:'🥄 Básicos', icon:'🥄',
+    title:'Mezclar, batir y mezclar de forma envolvente', sub:'La diferencia que decide si esponja o no',
+    steps:['Mezclar es unir ingredientes hasta repartirlos de forma uniforme, sin meter aire: cuchara, tenedor o batidora a baja velocidad.',
+      'Batir es trabajar con energía para incorporar aire y dar volumen, como al cremar mantequilla con azúcar.',
+      'Mezclar de forma envolvente es incorporar algo delicado (claras montadas, crema batida) con movimientos lentos de abajo hacia arriba, con espátula.',
+      'Añade lo delicado en tandas sobre la preparación y envuelve desde el fondo, girando el bol.'],
+    errors:['Batir después de incorporar las claras: rompes las burbujas y la mezcla se baja.',
+      'Usar la batidora para envolver: su movimiento circular deshace el aire ganado.'],
+    tip:'Si la receta dice «envolvente», piensa en abrazar la mezcla, no en revolverla.',
+    video:{ youtube:'nIZIkktPw3s', canal:'Club de Reposteria', url:'https://www.youtube.com/watch?v=nIZIkktPw3s' } },
+  { id:'cocina-claras-nieve', track:'cocina', cat:'🥄 Básicos', icon:'🥚',
+    title:'Montar claras a punto de nieve', sub:'Picos firmes sin que se corte',
+    steps:['Bol y batidor limpios y sin nada de grasa; una gota de yema arruina el montado.',
+      'Empieza a batir a velocidad media hasta que espume; añade una pizca de sal o unas gotas de limón.',
+      'Sube la velocidad y bate hasta picos firmes: al levantar el batidor, la punta se sostiene.',
+      'Úsalas enseguida, incorporando de forma envolvente.'],
+    errors:['Batir de más: las claras se ven secas, granuladas y sueltan agua.',
+      'Bol de plástico con grasa escondida: prefiere metal o vidrio.'],
+    tip:'Claras a temperatura ambiente montan más rápido y con más volumen.',
+    video:{ youtube:'GLq0cYB-HIg', canal:'CanalCandido', url:'https://youtu.be/GLq0cYB-HIg' } },
+  { id:'cocina-vinagretas', track:'cocina', cat:'🥄 Básicos', icon:'🥗',
+    title:'Vinagretas y aderezos', sub:'Emulsionar sin que se separe',
+    steps:['La proporción clásica: 3 partes de aceite por 1 de vinagre o limón.',
+      'Disuelve primero la sal en el vinagre; añade mostaza o miel si quieres que emulsione mejor.',
+      'Vierte el aceite en hilo fino batiendo sin parar, o agita todo en un frasco cerrado.',
+      'Prueba y ajusta: más ácido si está plana, más aceite si pica demasiado.'],
+    errors:['Echar todo el aceite de golpe: la emulsión se corta y se separa.',
+      'Aliñar la ensalada mucho antes: las hojas se marchitan.'],
+    tip:'Un frasco con tapa es la mejor batidora de vinagretas que existe.',
+    video:{ youtube:'QPGcF9IwgcA', canal:'Jeison Rodriguez', url:'https://youtu.be/QPGcF9IwgcA' } },
+  { id:'cocina-amasado', track:'cocina', cat:'🍞 Masas', icon:'🍞',
+    title:'Amasado a mano', sub:'Tipos de amasado y cuándo usar cada uno',
+    steps:['Mezcla harina y agua y deja reposar 20 minutos: la masa se amasa casi sola (autólisis).',
+      'Amasa empujando con la palma, doblando y girando, hasta que esté lisa y elástica.',
+      'Prueba de la ventana: estira un pedacito; si se transparenta sin romperse, ya está.',
+      'Masas muy hidratadas: amasado francés, levantando y golpeando la masa contra la mesa.'],
+    errors:['Añadir harina de más porque se pega: al principio siempre se pega; dale tiempo.',
+      'Amasar poco: el pan queda denso y se desmorona.'],
+    tip:'Si la masa se resiste, déjala descansar 10 minutos tapada y vuelve: se relaja sola.',
+    video:{ youtube:'7ICdpO3YV1I', canal:'Fuego Loco', url:'https://www.youtube.com/watch?v=7ICdpO3YV1I' } },
+  { id:'cocina-fermentacion', track:'cocina', cat:'🍞 Masas', icon:'🫧',
+    title:'Fermentación', sub:'La diferencia entre fermentar y pudrir',
+    steps:['Fermentar es que microorganismos buenos transformen el alimento: levaduras en el pan, bacterias en el yogur.',
+      'En masas, la levadura come azúcares y suelta gas: por eso la masa sube y gana sabor.',
+      'Sabes que levó cuando duplicó volumen y al tocarla con el dedo, la marca regresa despacio.',
+      'El frío frena la fermentación: en el refrigerador gana sabor sin pasarse.'],
+    errors:['Agua muy caliente para la levadura: por encima de 45 °C la mata.',
+      'Dejarla demasiado tiempo: se sobrefermenta, huele a alcohol y se desinfla.'],
+    tip:'El tiempo es un ingrediente: una fermentación lenta sabe mejor que una rápida.',
+    video:{ youtube:'y2k1qClsm-Q', canal:'JANUS by Robert Ruiz', url:'https://youtu.be/y2k1qClsm-Q' } },
+  { id:'cocina-estirar-pizza', track:'cocina', cat:'🍞 Masas', icon:'🍕',
+    title:'Estirar masa de pizza', sub:'Sin rodillo y sin romperla',
+    steps:['Saca la masa del frío 30 minutos antes para que se relaje.',
+      'Sobre harina o sémola, aplana el centro con los dedos dejando el borde grueso.',
+      'Levanta la masa y deja que su propio peso la estire, girándola sobre tus nudillos.',
+      'Si se encoge, déjala descansar 5 minutos y sigue.'],
+    errors:['Usar rodillo: aplasta las burbujas del borde y queda como galleta.',
+      'Estirar masa fría: se rompe y se encoge.'],
+    tip:'El borde con aire es el premio: no lo aplastes.' },
+  { id:'cocina-agarre-cuchillo', track:'cocina', cat:'🔪 Cortes', icon:'🔪',
+    title:'Agarre del cuchillo', sub:'La mano «garra» que protege tus dedos',
+    steps:['Agarra la hoja por la base, entre pulgar e índice, no solo el mango: así controlas.',
+      'La otra mano hace «garra»: dedos curvados, nudillos hacia adelante guiando la hoja.',
+      'Corta con movimiento de vaivén, la punta casi sin despegar de la tabla.',
+      'Cuchillo afilado siempre: uno sin filo resbala y corta peor.'],
+    errors:['Dedos estirados sobre lo que cortas: es así como llegan los cortes.',
+      'Tabla que se mueve: pon un trapo húmedo debajo.'],
+    tip:'Lento y con garra al principio; la velocidad llega sola.' },
+  { id:'cocina-cebolla', track:'cocina', cat:'🔪 Cortes', icon:'🧅',
+    title:'Picar cebolla sin llorar', sub:'Y en cubos parejos',
+    steps:['Corta la cebolla a la mitad por la raíz y pela cada mitad.',
+      'Haz cortes horizontales sin llegar a la raíz, luego verticales, y por último cruza: caen los cubos.',
+      'La raíz mantiene todo unido hasta el final.',
+      'Cuchillo afilado y cebolla fría: menos gas, menos lágrimas.'],
+    errors:['Cortar la raíz al principio: la cebolla se desarma en capas.'],
+    tip:'Enjuagar la cebolla picada quita el picor fuerte para ensaladas.' },
+  { id:'cocina-cortes', track:'cocina', cat:'🔪 Cortes', icon:'🥕',
+    title:'Cortes básicos', sub:'Juliana, brunoise y mirepoix',
+    steps:['Juliana: tiras finas como cerillos, para salteados y ensaladas.',
+      'Brunoise: cubitos muy pequeños a partir de la juliana, para salsas y rellenos.',
+      'Mirepoix: cubos grandes de cebolla, zanahoria y apio, base de caldos y guisos.',
+      'Cortes parejos = cocción pareja: todo termina al mismo tiempo.'],
+    errors:['Mezclar tamaños: lo chico se quema y lo grande queda crudo.'],
+    tip:'Primero haz láminas, luego tiras, luego cubos: siempre de lo grande a lo chico.' },
+  { id:'cocina-sellar-carne', track:'cocina', cat:'🔥 Fuego', icon:'🥩',
+    title:'Sellar carne', sub:'Costra dorada y punto justo',
+    steps:['Carne seca por fuera (papel absorbente) y a temperatura ambiente 20 minutos.',
+      'Sartén muy caliente con un poco de aceite; sal justo antes de sellar.',
+      'No la muevas: deja que se forme la costra y se despegue sola.',
+      'Reposa 5-10 minutos antes de cortar para que los jugos se queden dentro.'],
+    errors:['Sartén tibia o carne mojada: se cuece en su jugo y no dora.',
+      'Cortarla apenas sale: el jugo se escapa a la tabla.'],
+    tip:'El dorado es sabor: si no suena al tocar la sartén, aún no está caliente.' },
+  { id:'cocina-saltear', track:'cocina', cat:'🔥 Fuego', icon:'🥦',
+    title:'Saltear verduras', sub:'Fuego alto, poco tiempo, mucho color',
+    steps:['Todo cortado parejo y seco antes de encender el fuego.',
+      'Sartén o wok muy caliente, aceite, y verduras en tandas sin amontonar.',
+      'Saltea moviendo seguido; sal al final para que no suelten agua.',
+      'Deben quedar brillantes y crujientes, no aguadas.'],
+    errors:['Amontonar todo: baja la temperatura y se cuecen al vapor.',
+      'Salar al principio: sueltan agua y pierden el dorado.'],
+    tip:'Lo más duro primero (zanahoria), lo delicado al final (hojas verdes).' },
+  { id:'cocina-freir', track:'cocina', cat:'🔥 Fuego', icon:'🍟',
+    title:'Freír sin que salpique', sub:'Temperatura y sequedad, las dos claves',
+    steps:['Alimento seco por fuera: el agua en aceite caliente es la que salta.',
+      'Aceite a 170-180 °C: un pedacito de pan debe dorarse en unos 30 segundos.',
+      'Fríe en tandas pequeñas para que la temperatura no caiga.',
+      'Escurre sobre rejilla, no sobre papel: el papel lo humedece.'],
+    errors:['Aceite frío: el alimento absorbe grasa y queda pesado.',
+      'Tapar la sartén: el vapor condensa y gotea al aceite.'],
+    tip:'Sal apenas salga del aceite: se pega mejor en caliente.' },
+  { id:'cocina-crema-batida', track:'cocina', cat:'🍰 Repostería', icon:'🍦',
+    title:'Crema batida en su punto', sub:'Sin pasarse a mantequilla',
+    steps:['Crema, bol y batidor bien fríos; si puedes, bol sobre hielo.',
+      'Bate a velocidad media y añade el azúcar cuando empiece a espesar.',
+      'Para en picos suaves o firmes según la receta: la punta se dobla o se sostiene.',
+      'Si te pasas un poco, incorpora un chorrito de crema líquida a mano.'],
+    errors:['Seguir batiendo «por si acaso»: en segundos se corta y se hace mantequilla.'],
+    tip:'La crema sigue espesando un poco al reposar: para un punto antes.' },
+  { id:'cocina-bano-maria', track:'cocina', cat:'🍰 Repostería', icon:'🍫',
+    title:'Baño maría', sub:'Chocolate fundido sin que se corte',
+    steps:['Bol sobre una olla con agua caliente, sin que el bol toque el agua.',
+      'Fuego bajo: el vapor basta; el agua no debe hervir fuerte.',
+      'Remueve el chocolate de vez en cuando hasta que casi se funda y retira: el calor residual termina.',
+      'Ni una gota de agua dentro del chocolate: se apelmaza al instante.'],
+    errors:['Agua hirviendo tocando el bol: el chocolate se quema y amarga.'],
+    tip:'Si se apelmazó por agua, una cucharadita de aceite caliente a veces lo rescata.' },
+  { id:'cocina-desmoldar', track:'cocina', cat:'🍰 Repostería', icon:'🎂',
+    title:'Desmoldar sin romper', sub:'Pasteles enteros, sin dramas',
+    steps:['Engrasa y enharina el molde, o usa papel encerado en el fondo.',
+      'Deja entibiar 10-15 minutos: recién salido se rompe, frío se pega.',
+      'Pasa un cuchillo fino por el borde y voltea sobre una rejilla con un golpe seco.',
+      'Si se resiste, paño caliente y húmedo bajo el molde unos segundos.'],
+    errors:['Desmoldar hirviendo de impaciencia: la miga aún no se asienta.'],
+    tip:'El papel en el fondo es el seguro de vida de cualquier pastel.' },
+  { id:'cocina-roux', track:'cocina', cat:'🥘 Salsas y fondos', icon:'🥘',
+    title:'Roux sin grumos', sub:'La base de la bechamel',
+    steps:['Derrite mantequilla y añade la misma cantidad de harina, removiendo.',
+      'Cocina 1-2 minutos hasta que huela a galleta: eso quita el sabor a harina cruda.',
+      'Añade la leche fría poco a poco, batiendo sin parar: líquido frío sobre roux caliente no hace grumos.',
+      'Hierve suave unos minutos hasta que nape la cuchara.'],
+    errors:['Echar toda la leche de golpe sin batir: grumos seguros.'],
+    tip:'Roux claro para bechamel, dorado para salsas oscuras: el color es sabor.' },
+  { id:'cocina-reducir', track:'cocina', cat:'🥘 Salsas y fondos', icon:'🍯',
+    title:'Reducir una salsa', sub:'Hasta que nape la cuchara',
+    steps:['Fuego medio y sartén ancha: más superficie, evaporación más rápida.',
+      'Remueve de vez en cuando y raspa el fondo: ahí está el sabor.',
+      'Está lista cuando pasas el dedo por la cuchara y la marca se mantiene.',
+      'Sazona al final: al reducir, la sal se concentra.'],
+    errors:['Salar al principio y reducir mucho: queda salada sin remedio.'],
+    tip:'Un chorrito de agua rescata una salsa que se pasó de reducción.' },
+  { id:'cocina-caldo', track:'cocina', cat:'🥘 Salsas y fondos', icon:'🍲',
+    title:'Caldo casero básico', sub:'Con lo que ya tienes en casa',
+    steps:['Huesos o carcasa, cebolla, zanahoria, apio y hierbas; cubre con agua fría.',
+      'Fuego muy bajo, apenas burbujeando, y espuma que retiras al principio.',
+      '1-2 horas para pollo, más para res; cuela y enfría rápido.',
+      'Guarda en porciones en el congelador: oro líquido para sopas y arroces.'],
+    errors:['Hervir fuerte: el caldo se enturbia y sabe a grasa.',
+      'Salar mucho: el caldo es base, la sal va en el plato final.'],
+    tip:'Guarda recortes de verduras en una bolsa en el congelador y el caldo sale gratis.' }
+];
+function tutorialDone() {
+  const d = State.extras.tutorialsDone;
+  return (d && typeof d === 'object') ? d : {};
+}
+function viewTutorials() {
+  const done = tutorialDone();
+  const total = TUTORIALS.length;
+  const doneCount = TUTORIALS.filter(t => done[t.id]).length;
+  let h = '<div class="view"><div class="page-head"><div class="grow">' +
+    '<span class="eyebrow">Aprende a tu ritmo</span><h1 class="page-title">Tutoriales</h1></div></div>';
+  h += '<section class="card pad tutorial-hero">' +
+    '<img class="tutorial-mascot" src="icon-512.png" alt="La foquita chef, tu ayudante">' +
+    '<div class="grow"><h2>¡Hola! Soy tu foquita ayudante 🦭</h2>' +
+    '<p>Te acompaño a usar la app y a aprender técnicas de cocina, paso a paso y sin prisa. ' +
+    'Marca cada tutorial como completado y mira cómo avanzas.</p>' +
+    '<div class="tutorial-progress" role="progressbar" aria-valuenow="' + doneCount + '" aria-valuemax="' + total + '">' +
+    '<span style="width:' + (total ? Math.round(doneCount * 100 / total) : 0) + '%"></span></div>' +
+    '<p class="tutorial-progress-label">' + doneCount + ' de ' + total + ' tutoriales completados' +
+    (doneCount === total && total ? ' · ¡Lo lograste todo! 🎉' : '') + '</p></div></section>';
+  for (const track of TUTORIAL_TRACKS) {
+    const items = TUTORIALS.filter(t => t.track === track.id);
+    h += '<section class="section"><div class="section-head"><h2>' + track.icon + ' ' + esc(track.title) + '</h2></div>' +
+      '<p style="color:var(--text-3);margin:-6px 0 14px">' + esc(track.sub) + '</p>';
+    let lastCat = '';
+    for (const t of items) {
+      if (t.cat !== lastCat) { h += '<h3 class="tutorial-cat">' + esc(t.cat) + '</h3>'; lastCat = t.cat; }
+      const isDone = !!done[t.id];
+      h += '<details class="card pad tutorial" style="margin-bottom:14px">' +
+        '<summary><span class="tutorial-icon">' + t.icon + '</span><span class="grow"><strong>' + esc(t.title) + '</strong>' +
+        '<span class="tutorial-sub">' + esc(t.sub) + (isDone ? ' · ✅ Completado' : '') + '</span></span></summary>';
+      if (t.video) {
+        h += '<div class="tutorial-video" data-yt="' + esc(t.video.youtube) + '">' +
+          '<button type="button" class="tutorial-play" data-action="tutorial-video" data-yt="' + esc(t.video.youtube) +
+          '" aria-label="Ver video: ' + esc(t.title) + '">' +
+          '<img src="https://i.ytimg.com/vi/' + esc(t.video.youtube) + '/hqdefault.jpg" alt="" loading="lazy">' +
+          '<span class="tutorial-play-btn">▶</span></button></div>' +
+          '<p class="tutorial-credits">🎬 Video: <strong>' + esc(t.video.canal) + '</strong> · ' +
+          '<a href="' + esc(t.video.url) + '" target="_blank" rel="noopener">Ver en YouTube</a></p>';
+      } else {
+        h += '<p class="tutorial-soon">🎬 Video próximamente: por ahora, la guía escrita de tu foquita.</p>';
+      }
+      h += '<ol class="tutorial-steps">' + t.steps.map(st => '<li>' + esc(st) + '</li>').join('') + '</ol>';
+      if (t.errors && t.errors.length)
+        h += '<div class="tutorial-errors"><strong>⚠️ Errores comunes</strong><ul>' +
+          t.errors.map(e => '<li>' + esc(e) + '</li>').join('') + '</ul></div>';
+      if (t.tip)
+        h += '<p class="tutorial-tip">🦭 <strong>Consejo de la foquita:</strong> ' + esc(t.tip) + '</p>';
+      h += '<button type="button" class="btn ' + (isDone ? 'btn-soft' : 'btn-primary') + ' btn-small" ' +
+        'data-action="tutorial-done" data-id="' + esc(t.id) + '">' +
+        (isDone ? 'Marcar como no completado' : '✅ Marcar como completado') + '</button>';
+      h += '</details>';
+    }
+    h += '</section>';
+  }
+  h += '<p style="text-align:center;color:var(--text-3);margin:26px 0 6px;font-weight:650">' +
+    esc(AI_CREDIT) + ' · Mi Recetario v' + CONFIG.APP_VERSION + '</p></div>';
+  return h;
+}
+
 /* ================= Vista: ajustes ================= */
 function viewSettings() {
   const theme = lsGet(CONFIG.STORAGE_KEYS.theme) || 'light';
@@ -3006,6 +3302,7 @@ function viewSettings() {
     '<p style="margin:10px 0 0"><a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></p>' +
     '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">' +
     '<button type="button" class="btn btn-soft" data-action="check-update">Buscar actualización</button>' +
+    '<button type="button" class="btn btn-soft" data-action="nav" data-view="tutorials">Tutoriales</button>' +
     '<button type="button" class="btn btn-soft" data-action="nav" data-view="tools">' + Icons.scale + ' Conversor y estadísticas</button>' +
     '<button type="button" class="btn btn-soft" data-action="nav" data-view="attempts">' + Icons.chart + ' Mis intentos</button>' +
     (State.deferredPrompt ? '<button type="button" class="btn btn-soft" data-action="install">Instalar app</button>' : '') +
@@ -4591,6 +4888,21 @@ async function handleActionClick(e) {
       Toast.show('Buscando actualización…', Icons.refresh || Icons.check);
       const found = window.__mrCheckUpdate ? await window.__mrCheckUpdate().catch(() => false) : false;
       if (!found) Toast.show('Ya tienes la última versión disponible (v' + CONFIG.APP_VERSION + ')', Icons.check);
+      break;
+    }
+    case 'tutorial-video': {
+      const box = el.closest('.tutorial-video');
+      if (box) box.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' +
+        encodeURIComponent(el.dataset.yt) + '?autoplay=1&rel=0" title="Video del tutorial" ' +
+        'allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>';
+      break;
+    }
+    case 'tutorial-done': {
+      State.extras.tutorialsDone = tutorialDone();
+      const id = el.dataset.id;
+      if (State.extras.tutorialsDone[id]) delete State.extras.tutorialsDone[id];
+      else State.extras.tutorialsDone[id] = true;
+      Storage.save(); render();
       break;
     }
     case 'feedback-type': State.feedbackType = el.dataset.type; render(); break;

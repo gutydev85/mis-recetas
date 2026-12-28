@@ -62,7 +62,7 @@ const App = loadApp();
 const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 
 test('versión de la app', () => {
-  assert.equal(App.version, '7.8.2');
+  assert.equal(App.version, '7.9.0');
   assert.equal(App.backupVersion, 5.4);
 });
 
@@ -440,4 +440,23 @@ test('busca actualización al abrir y con botón en Acerca de', () => {
   assert.match(src, /reg\.update\(\)/);
   assert.match(src, /check-update/);
   assert.match(src, /Buscar actualización/);
+});
+
+test('sección de tutoriales con guías paso a paso', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(src, /viewTutorials/);
+  assert.match(src, /tutorials: 'tutoriales'/);
+  assert.match(src, /Primeros pasos/);
+  assert.match(src, /Cocinar paso a paso/);
+});
+
+test('tutoriales: dos pistas, videos con créditos y progreso', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(src, /Usa la app/);
+  assert.match(src, /Aprende a cocinar/);
+  assert.match(src, /youtube-nocookie\.com\/embed/);
+  assert.match(src, /tutorial-credits/);
+  assert.match(src, /Video próximamente/);
+  assert.match(src, /tutorialsDone/);
+  assert.match(src, /nIZIkktPw3s/);
 });

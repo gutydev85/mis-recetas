@@ -1,5 +1,8 @@
 # Cambios
 
+## v7.9.0
+- Sección de tutoriales con la foquita ayudante: «Usa la app» y «Aprende a cocinar» (técnicas con video de YouTube y créditos, o guía escrita mientras llega el video), progreso de completados, desde el inicio y desde Ajustes.
+
 ## v7.8.2
 - La app busca versión nueva al abrir, al volver a la pestaña y con botón «Buscar actualización» en Ajustes.
 
