@@ -1,5 +1,10 @@
 # Cambios
 
+## v7.11.0
+
+- Tutoriales pulidos: buscador, filtros por pista/pendientes/completados/con video, miniaturas de video, progreso por pista y «Seguir donde ibas».
+- Foquita más viva: mejor dibujo (bigotes, cola, cuchara), se puede arrastrar a tu rincón, saluda al abrir, da consejos según la pantalla, se duerme si no la tocas y celebra cuando completas un tutorial.
+
 ## v7.10.0
 
 - La foquita ayudante vive en la esquina: animada, con consejos y acceso a Tutoriales (se puede ocultar en Ajustes).

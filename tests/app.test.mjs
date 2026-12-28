@@ -62,7 +62,7 @@ const App = loadApp();
 const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 
 test('versión de la app', () => {
-  assert.equal(App.version, '7.10.0');
+  assert.equal(App.version, '7.11.0');
   assert.equal(App.backupVersion, 5.4);
 });
 
@@ -467,4 +467,13 @@ test('foquita animada, tour guiado y tutoriales en navegación opcional', () => 
   assert.match(src, /const Tour = \{/);
   assert.match(src, /showTutorialsNav: false/);
   assert.match(src, /start-tour/);
+});
+
+test('tutoriales con búsqueda/filtros y foquita arrastrable que celebra', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(src, /tutSearch/);
+  assert.match(src, /tutorial-continue/);
+  assert.match(src, /bindDrag/);
+  assert.match(src, /celebrate\(\)/);
+  assert.match(src, /MASCOT_CONTEXT/);
 });

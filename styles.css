@@ -781,3 +781,39 @@ html[data-animations="off"] .mascot-flipper-r,html[data-animations="off"] .masco
 .tour-seal{width:72px;height:72px;flex:0 0 72px;animation:mascot-bob 2.6s ease-in-out infinite}
 .tour-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 @media print{.mascot,#tourOverlay{display:none!important}}
+
+/* ---------- Tutoriales pulidos + foquita viva ---------- */
+.tutorial-controls{display:grid;gap:12px;margin-bottom:22px}
+.tutorial-controls .chip-row{margin:0}
+.tutorial-track-count{font-weight:850;color:var(--accent)}
+.tutorial-progress.small{height:8px;margin:0 0 16px}
+.tutorial-hero-seal{width:118px;height:118px;flex:0 0 118px;animation:mascot-bob 2.6s ease-in-out infinite}
+.tutorial-hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px!important}
+.tutorial summary{align-items:center}
+.tutorial-thumb{position:relative;width:86px;height:54px;flex:0 0 86px;border-radius:14px;overflow:hidden;background:#000}
+.tutorial-thumb img{width:100%;height:100%;object-fit:cover}
+.tutorial-thumb-play{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:1.15rem;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+.tutorial-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.badge-done{background:var(--accent-soft);color:var(--accent-2)}
+.tutorial-chevron{font-size:1.3rem;color:var(--text-3);transition:transform .25s var(--ease)}
+.tutorial[open ] .tutorial-chevron{transform:rotate(180deg)}
+.tutorial.is-done{border-color:var(--accent)}
+.tutorial{transition:border-color .25s,box-shadow .25s}
+.tutorial:hover{box-shadow:var(--shadow-sm)}
+.mascot.dragging .mascot-btn{animation:none;transform:scale(1.08) rotate(-4deg);cursor:grabbing}
+.mascot-btn{cursor:grab;touch-action:none}
+.mascot-zzz{position:absolute;top:-8px;right:-4px;font-weight:900;color:var(--text-3);opacity:0;transition:opacity .4s;pointer-events:none}
+.mascot.sleeping .mascot-zzz{opacity:1;animation:mascot-zzz 2.4s ease-in-out infinite}
+.mascot.sleeping .mascot-btn{animation-duration:5s}
+.mascot.sleeping .mascot-eyes{transform:scaleY(.12);animation:none}
+@keyframes mascot-zzz{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.mascot-hearts{position:absolute;top:-16px;left:8px;display:flex;gap:2px;pointer-events:none}
+.mascot-hearts span{animation:mascot-heart 1.6s ease-out forwards}
+.mascot-hearts span:nth-child(2){animation-delay:.18s}
+.mascot-hearts span:nth-child(3){animation-delay:.36s}
+@keyframes mascot-heart{from{opacity:0;transform:translateY(10px) scale(.6)}30%{opacity:1}to{opacity:0;transform:translateY(-34px) scale(1.15)}}
+.mascot.celebrating .mascot-btn{animation:mascot-celebrate .55s ease-in-out 3}
+@keyframes mascot-celebrate{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-16px) rotate(-7deg)}65%{transform:translateY(-4px) rotate(7deg)}}
+.mascot-tail{transform-origin:86px 104px;animation:mascot-wave 2.2s ease-in-out infinite}
+.mascot-spoon{transform-origin:100px 80px;animation:mascot-wave 2.6s ease-in-out infinite}
+@media(max-width:640px){.tutorial-hero-seal{width:92px;height:92px;flex-basis:92px}.tutorial-thumb{width:68px;height:44px;flex-basis:68px}}

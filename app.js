@@ -13,7 +13,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.10.0',
+  APP_VERSION: '7.11.0',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -356,7 +356,7 @@ const State = {
   categories: [], recipes: [], attempts: [], notes: [],
   extras: defaultExtras(),
   view: 'home', currentRecipeId: null,
-  search: '', pantry: '', filterCat: 'all', filterFav: false, filterFast: false,
+  search: '', pantry: '', tutSearch: '', tutTrack: 'all', tutFilter: 'all', filterCat: 'all', filterFav: false, filterFast: false,
   filterPhoto: false, filterTag: '', sortMode: 'original',
   portionsMap: {}, editingRecipeId: null, editingCategoryId: null,
   editingNoteId: null, deferredPrompt: null, backend: 'local',
@@ -1571,6 +1571,7 @@ function render() {
 function afterRender() {
   if (State.view === 'editor') bindEditor();
   if (State.view === 'tools') bindConverter();
+  if (State.view === 'tutorials') bindTutorials();
   Timers.renderBar();
 }
 function emptyState(icon, title, text, btnHtml) {
@@ -3117,14 +3118,28 @@ function tutorialDone() {
   const d = State.extras.tutorialsDone;
   return (d && typeof d === 'object') ? d : {};
 }
+function tutorialMeta(t) {
+  const mins = t.track === 'app' ? 2 : 5;
+  return { mins, level: t.track === 'app' ? 'Guía' : 'Técnica' };
+}
 function viewTutorials() {
   const done = tutorialDone();
   const total = TUTORIALS.length;
   const doneCount = TUTORIALS.filter(t => done[t.id]).length;
+  const nextPending = TUTORIALS.find(t => !done[t.id]);
+  const q = normalizeText(State.tutSearch || '');
+  const visible = t => {
+    if (State.tutTrack !== 'all' && t.track !== State.tutTrack) return false;
+    if (State.tutFilter === 'pending' && done[t.id]) return false;
+    if (State.tutFilter === 'done' && !done[t.id]) return false;
+    if (State.tutFilter === 'video' && !t.video) return false;
+    if (q && !normalizeText(t.title + ' ' + t.sub + ' ' + t.cat).includes(q)) return false;
+    return true;
+  };
   let h = '<div class="view"><div class="page-head"><div class="grow">' +
     '<span class="eyebrow">Aprende a tu ritmo</span><h1 class="page-title">Tutoriales</h1></div></div>';
   h += '<section class="card pad tutorial-hero">' +
-    '<img class="tutorial-mascot" src="icon-512.png" alt="La foquita chef, tu ayudante">' +
+    '<div class="tutorial-hero-seal">' + Mascot.svg() + '</div>' +
     '<div class="grow"><h2>¡Hola! Soy tu foquita ayudante 🦭</h2>' +
     '<p>Te acompaño a usar la app y a aprender técnicas de cocina, paso a paso y sin prisa. ' +
     'Marca cada tutorial como completado y mira cómo avanzas.</p>' +
@@ -3132,19 +3147,56 @@ function viewTutorials() {
     '<span style="width:' + (total ? Math.round(doneCount * 100 / total) : 0) + '%"></span></div>' +
     '<p class="tutorial-progress-label">' + doneCount + ' de ' + total + ' tutoriales completados' +
     (doneCount === total && total ? ' · ¡Lo lograste todo! 🎉' : '') + '</p>' +
-    '<p style="margin-top:12px"><button type="button" class="btn btn-primary" data-action="start-tour">' +
-    '▶ Empezar el tutorial guiado de la app</button></p></div></section>';
+    '<p class="tutorial-hero-actions">' +
+    '<button type="button" class="btn btn-primary" data-action="start-tour">▶ Tutorial guiado de la app</button>' +
+    (nextPending
+      ? '<button type="button" class="btn btn-soft" data-action="tutorial-continue" data-id="' +
+        esc(nextPending.id) + '">Seguir donde ibas: ' + esc(nextPending.title) + '</button>'
+      : '') +
+    '</p></div></section>';
+  h += '<div class="tutorial-controls">' +
+    '<div class="search-box">' + Icons.search +
+    '<input type="search" id="tutSearch" placeholder="Buscar un tutorial… (ej. cebolla, nube, amasado)" value="' +
+    esc(State.tutSearch || '') + '" aria-label="Buscar tutoriales" autocomplete="off"></div>' +
+    '<div class="chip-row" role="group" aria-label="Pista">' +
+    [['all','Todos'],['app','📱 Usa la app'],['cocina','🍳 Aprende a cocinar']].map(([v,l]) =>
+      '<button type="button" class="chip' + (State.tutTrack === v ? ' active' : '') +
+      '" data-action="tut-track" data-track="' + v + '">' + l + '</button>').join('') + '</div>' +
+    '<div class="chip-row" role="group" aria-label="Filtro">' +
+    [['all','Todos'],['pending','Pendientes'],['done','Completados'],['video','Con video']].map(([v,l]) =>
+      '<button type="button" class="chip' + (State.tutFilter === v ? ' active' : '') +
+      '" data-action="tut-filter" data-filter="' + v + '">' + l + '</button>').join('') + '</div></div>';
+  let anyVisible = false;
   for (const track of TUTORIAL_TRACKS) {
-    const items = TUTORIALS.filter(t => t.track === track.id);
-    h += '<section class="section"><div class="section-head"><h2>' + track.icon + ' ' + esc(track.title) + '</h2></div>' +
-      '<p style="color:var(--text-3);margin:-6px 0 14px">' + esc(track.sub) + '</p>';
+    const items = TUTORIALS.filter(t => t.track === track.id && visible(t));
+    if (!items.length) continue;
+    anyVisible = true;
+    const trackAll = TUTORIALS.filter(t => t.track === track.id);
+    const trackDone = trackAll.filter(t => done[t.id]).length;
+    h += '<section class="section"><div class="section-head"><h2>' + track.icon + ' ' + esc(track.title) + '</h2>' +
+      '<span class="tutorial-track-count">' + trackDone + '/' + trackAll.length + '</span></div>' +
+      '<p style="color:var(--text-3);margin:-6px 0 10px">' + esc(track.sub) + '</p>' +
+      '<div class="tutorial-progress small"><span style="width:' +
+      Math.round(trackDone * 100 / trackAll.length) + '%"></span></div>';
     let lastCat = '';
     for (const t of items) {
       if (t.cat !== lastCat) { h += '<h3 class="tutorial-cat">' + esc(t.cat) + '</h3>'; lastCat = t.cat; }
       const isDone = !!done[t.id];
-      h += '<details class="card pad tutorial" style="margin-bottom:14px">' +
-        '<summary><span class="tutorial-icon">' + t.icon + '</span><span class="grow"><strong>' + esc(t.title) + '</strong>' +
-        '<span class="tutorial-sub">' + esc(t.sub) + (isDone ? ' · ✅ Completado' : '') + '</span></span></summary>';
+      const meta = tutorialMeta(t);
+      h += '<details class="card pad tutorial' + (isDone ? ' is-done' : '') + '" id="tut-' + esc(t.id) +
+        '" style="margin-bottom:14px">' +
+        '<summary>' +
+        (t.video
+          ? '<span class="tutorial-thumb"><img src="https://i.ytimg.com/vi/' + esc(t.video.youtube) +
+            '/hqdefault.jpg" alt="" loading="lazy"><span class="tutorial-thumb-play">▶</span></span>'
+          : '<span class="tutorial-icon">' + t.icon + '</span>') +
+        '<span class="grow"><strong>' + esc(t.title) + '</strong>' +
+        '<span class="tutorial-sub">' + esc(t.sub) + '</span>' +
+        '<span class="tutorial-badges"><span class="badge">' + meta.level + '</span>' +
+        '<span class="badge">⏱ ' + meta.mins + ' min</span>' +
+        (t.video ? '<span class="badge">🎬 Video</span>' : '') +
+        (isDone ? '<span class="badge badge-done">✅ Completado</span>' : '') +
+        '</span></span><span class="tutorial-chevron" aria-hidden="true">▾</span></summary>';
       if (t.video) {
         h += '<div class="tutorial-video" data-yt="' + esc(t.video.youtube) + '">' +
           '<button type="button" class="tutorial-play" data-action="tutorial-video" data-yt="' + esc(t.video.youtube) +
@@ -3153,8 +3205,6 @@ function viewTutorials() {
           '<span class="tutorial-play-btn">▶</span></button></div>' +
           '<p class="tutorial-credits">🎬 Video: <strong>' + esc(t.video.canal) + '</strong> · ' +
           '<a href="' + esc(t.video.url) + '" target="_blank" rel="noopener">Ver en YouTube</a></p>';
-      } else {
-        h += '<p class="tutorial-soon">🎬 Video próximamente: por ahora, la guía escrita de tu foquita.</p>';
       }
       h += '<ol class="tutorial-steps">' + t.steps.map(st => '<li>' + esc(st) + '</li>').join('') + '</ol>';
       if (t.errors && t.errors.length)
@@ -3169,11 +3219,25 @@ function viewTutorials() {
     }
     h += '</section>';
   }
+  if (!anyVisible)
+    h += emptyState('🦭', 'Nada por aquí',
+      'Ningún tutorial coincide con tu búsqueda o filtro. Prueba con otra palabra o quita los filtros.',
+      '<button type="button" class="btn btn-primary" data-action="tut-clear">Ver todos</button>');
   h += '<p style="text-align:center;color:var(--text-3);margin:26px 0 6px;font-weight:650">' +
     esc(AI_CREDIT) + ' · Mi Recetario v' + CONFIG.APP_VERSION + '</p></div>';
   return h;
 }
-
+function bindTutorials() {
+  const input = byId('tutSearch');
+  if (!input) return;
+  input.addEventListener('input', () => {
+    State.tutSearch = input.value;
+    const pos = input.selectionStart;
+    render();
+    const again = byId('tutSearch');
+    if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+  });
+}
 
 /* ================= Foquita ayudante animada ================= */
 const MASCOT_TIPS = [
@@ -3186,8 +3250,17 @@ const MASCOT_TIPS = [
   'Claras a punto de nieve: bol sin grasa y picos firmes 🥚',
   'La sal de la salsa se ajusta al final, cuando ya redujo 🍯'
 ];
+const MASCOT_CONTEXT = {
+  home: 'Este es tu inicio: destacada, recientes y «Sorpréndeme» si no sabes qué cocinar 🏠',
+  recipes: 'Aquí viven tus recetas. Escribe los ingredientes que tienes y te sugiero algo 🧺',
+  shopping: 'Tu compra, ordenada por pasillo. Tacha al meter cada cosa al carrito 🛒',
+  planner: 'Planea la semana y genera la compra de una vez 📅',
+  journal: 'Tu diario de cocina: anota cómo salió cada intento 📓',
+  settings: 'Aquí me configuras a mí también: puedo vivir en la navegación o esconderme ⚙️',
+  tutorials: 'Mi rincón favorito 🎓 Marca cada tutorial al terminarlo y mira tu progreso.'
+};
 const Mascot = {
-  tipIndex: 0, bubbleOpen: false,
+  tipIndex: 0, bubbleOpen: false, greeted: false, idleTimer: null,
   svg() {
     return '<svg viewBox="0 0 120 120" class="mascot-svg" aria-hidden="true">' +
       '<ellipse cx="60" cy="86" rx="34" ry="28" fill="#8fa3ad"/>' +
@@ -3205,6 +3278,10 @@ const Mascot = {
       '<path d="M40 30 a13 11 0 0 1 8-13 a15 12 0 0 1 24 0 a13 11 0 0 1 8 13 z" fill="#fff"/>' +
       '<rect x="40" y="28" width="40" height="9" rx="4" fill="#fff" stroke="#ead9c2"/>' +
       '<path d="M52 66 q8 6 16 0 l-3 10 q-5 3 -10 0 z" fill="#e8836b"/>' +
+      '<path d="M44 56 l-12 -3 M44 60 l-12 2 M76 56 l12 -3 M76 60 l12 2" stroke="#c9b8a3" stroke-width="1.6" stroke-linecap="round"/>' +
+      '<path class="mascot-tail" d="M84 104 q18 2 24 -10 q-14 -4 -24 2 z" fill="#7d939f"/>' +
+      '<g class="mascot-spoon"><rect x="98" y="52" width="5" height="34" rx="2.5" fill="#b07a4f" transform="rotate(18 100 69)"/>' +
+      '<ellipse cx="106" cy="46" rx="8" ry="11" fill="#d9a066" transform="rotate(18 106 46)"/></g>' +
       '</svg>';
   },
   ensure() {
@@ -3213,28 +3290,111 @@ const Mascot = {
       el = document.createElement('div');
       el.id = 'mascot'; el.className = 'mascot'; el.hidden = true;
       el.innerHTML = '<div class="mascot-bubble" id="mascotBubble" hidden></div>' +
+        '<span class="mascot-zzz" aria-hidden="true">Zzz</span>' +
+        '<span class="mascot-hearts" id="mascotHearts" aria-hidden="true"></span>' +
         '<button type="button" class="mascot-btn" data-action="mascot" ' +
-        'aria-label="Foquita ayudante: consejos y tutoriales">' + this.svg() + '</button>';
+        'aria-label="Foquita ayudante: consejos y tutoriales. Puedes arrastrarla.">' + this.svg() + '</button>';
       document.body.appendChild(el);
+      this.bindDrag(el);
+      this.armIdle();
+      ['pointerdown','keydown'].forEach(ev =>
+        document.addEventListener(ev, () => this.wake(), { passive: true }));
     }
     return el;
   },
   sync() {
     const el = this.ensure();
     el.hidden = State.extras.mascot === false;
+    if (!el.hidden && !this.greeted) {
+      this.greeted = true;
+      setTimeout(() => {
+        if (State.extras.mascot !== false && !this.bubbleOpen) {
+          this.tap('¡Hola! Soy tu foquita ayudante 🦭 Tócame cuando quieras un consejo, ' +
+            'o arrástrame a tu rincón favorito.');
+          setTimeout(() => this.hideBubble(), 9000);
+        }
+      }, 1400);
+    }
+  },
+  armIdle() {
+    clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => {
+      const el = byId('mascot');
+      if (el && !this.bubbleOpen) el.classList.add('sleeping');
+    }, 90000);
+  },
+  wake() {
+    const el = byId('mascot');
+    if (el) el.classList.remove('sleeping');
+    this.armIdle();
+  },
+  celebrate() {
+    const el = this.ensure();
+    if (State.extras.mascot === false) return;
+    el.hidden = false;
+    el.classList.remove('celebrating');
+    void el.offsetWidth;
+    el.classList.add('celebrating');
+    const hearts = byId('mascotHearts');
+    if (hearts) hearts.innerHTML = '<span>💛</span><span>🧡</span><span>💛</span>';
+    setTimeout(() => { el.classList.remove('celebrating'); if (hearts) hearts.innerHTML = ''; }, 1800);
+  },
+  bindDrag(el) {
+    try {
+      const pos = JSON.parse(localStorage.getItem('mr_mascot_pos') || 'null');
+      if (pos && typeof pos.left === 'number') {
+        el.style.left = Math.min(pos.left, innerWidth - 90) + 'px';
+        el.style.top = Math.min(pos.top, innerHeight - 110) + 'px';
+        el.style.bottom = 'auto';
+      }
+    } catch (e) { /* sin posición guardada */ }
+    const btn = el.querySelector('.mascot-btn');
+    let drag = null;
+    btn.addEventListener('pointerdown', e => {
+      drag = { x: e.clientX, y: e.clientY, moved: false,
+        left: el.offsetLeft, top: el.offsetTop };
+      btn.setPointerCapture(e.pointerId);
+    });
+    btn.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 8) return;
+      drag.moved = true;
+      el.classList.add('dragging');
+      el.style.left = Math.max(4, Math.min(innerWidth - 86, drag.left + dx)) + 'px';
+      el.style.top = Math.max(4, Math.min(innerHeight - 96, drag.top + dy)) + 'px';
+      el.style.bottom = 'auto';
+    });
+    btn.addEventListener('pointerup', () => {
+      if (drag && drag.moved) {
+        el.classList.remove('dragging');
+        try {
+          localStorage.setItem('mr_mascot_pos',
+            JSON.stringify({ left: el.offsetLeft, top: el.offsetTop }));
+        } catch (e) { /* almacenamiento no disponible */ }
+        btn.dataset.dragged = '1';
+        setTimeout(() => delete btn.dataset.dragged, 350);
+      }
+      drag = null;
+    });
   },
   hideBubble() {
     const b = byId('mascotBubble');
     if (b) b.hidden = true;
     this.bubbleOpen = false;
   },
-  tap() {
+  tap(greeting) {
+    const btn = document.querySelector('.mascot-btn');
+    if (btn && btn.dataset.dragged) return;
     const b = byId('mascotBubble');
     if (!b) return;
-    if (this.bubbleOpen) { this.hideBubble(); return; }
+    if (this.bubbleOpen && !greeting) { this.hideBubble(); return; }
     this.bubbleOpen = true;
+    this.wake();
     b.hidden = false;
-    b.innerHTML = '<p id="mascotTip">' + esc(MASCOT_TIPS[this.tipIndex % MASCOT_TIPS.length]) + '</p>' +
+    const first = greeting || MASCOT_CONTEXT[State.view] ||
+      MASCOT_TIPS[this.tipIndex % MASCOT_TIPS.length];
+    b.innerHTML = '<p id="mascotTip">' + esc(first) + '</p>' +
       '<div class="mascot-actions">' +
       '<button type="button" class="btn btn-primary btn-small" data-action="mascot-tutorials">🎓 Tutoriales</button>' +
       '<button type="button" class="btn btn-soft btn-small" data-action="mascot-tip">Otro consejo</button>' +
@@ -5051,6 +5211,15 @@ async function handleActionClick(e) {
       break;
     }
     case 'start-tour': Tour.start(); break;
+    case 'tut-track': State.tutTrack = el.dataset.track; render(); break;
+    case 'tut-filter': State.tutFilter = el.dataset.filter; render(); break;
+    case 'tut-clear': State.tutSearch = ''; State.tutTrack = 'all'; State.tutFilter = 'all'; render(); break;
+    case 'tutorial-continue': {
+      State.tutSearch = ''; State.tutTrack = 'all'; State.tutFilter = 'all'; render();
+      const card = byId('tut-' + el.dataset.id);
+      if (card) { card.open = true; card.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      break;
+    }
     case 'mascot': Mascot.tap(); break;
     case 'mascot-tip': Mascot.tip(true); break;
     case 'mascot-tutorials': Mascot.hideBubble(); goView('tutorials'); break;
@@ -5066,7 +5235,13 @@ async function handleActionClick(e) {
       State.extras.tutorialsDone = tutorialDone();
       const id = el.dataset.id;
       if (State.extras.tutorialsDone[id]) delete State.extras.tutorialsDone[id];
-      else State.extras.tutorialsDone[id] = true;
+      else {
+        State.extras.tutorialsDone[id] = true;
+        Mascot.celebrate();
+        const all = TUTORIALS.every(t => State.extras.tutorialsDone[t.id]);
+        Toast.show(all ? '🎉 ¡Todos los tutoriales completados! La foquita está orgullosa'
+          : 'Tutorial completado 🎓', Icons.check);
+      }
       Storage.save(); render();
       break;
     }
