@@ -1,5 +1,12 @@
 # Cambios
 
+## v7.10.0
+
+- La foquita ayudante vive en la esquina: animada, con consejos y acceso a Tutoriales (se puede ocultar en Ajustes).
+- Tutorial guiado de la app: la foquita te enseña cada rincón resaltando lo que debes tocar.
+- Tutoriales puede mostrarse en la navegación principal (desactivado por defecto, en Ajustes → Apariencia).
+- Videos en todas las técnicas de «Aprende a cocinar», con créditos de su canal.
+
 ## v7.9.0
 - Sección de tutoriales con la foquita ayudante: «Usa la app» y «Aprende a cocinar» (técnicas con video de YouTube y créditos, o guía escrita mientras llega el video), progreso de completados, desde el inicio y desde Ajustes.
 

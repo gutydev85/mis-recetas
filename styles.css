@@ -753,3 +753,31 @@ html[data-shadows="off"] .hero,html[data-shadows="off"] .chip,html[data-shadows=
 .tutorial-errors ul{margin:8px 0 2px;padding-left:20px;line-height:1.55}
 .tutorial-tip{background:var(--surface-2);border-radius:14px;padding:12px 16px;line-height:1.55;color:var(--text-2)}
 @media(max-width:640px){.tutorial-hero{flex-direction:column;text-align:center}.tutorial-mascot{width:88px;height:88px;flex-basis:88px}}
+
+/* ---------- Foquita ayudante y tutorial guiado ---------- */
+.mascot{position:fixed;left:14px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+@media(min-width:900px){.mascot{bottom:22px}}
+.mascot-btn{width:76px;height:76px;border-radius:50%;background:var(--surface);border:2px dashed var(--border-strong);box-shadow:var(--shadow);padding:4px;animation:mascot-bob 2.6s ease-in-out infinite;cursor:pointer}
+.mascot-btn:hover{animation-duration:.9s}
+.mascot-svg{width:100%;height:100%}
+.mascot-eyes{transform-origin:60px 46px;animation:mascot-blink 4.4s infinite}
+.mascot-flipper-r{transform-origin:92px 84px;animation:mascot-wave 2.6s ease-in-out infinite}
+.mascot-flipper-l{transform-origin:28px 84px;animation:mascot-wave 2.6s ease-in-out infinite reverse}
+@keyframes mascot-bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-7px) rotate(2deg)}}
+@keyframes mascot-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.12)}}
+@keyframes mascot-wave{0%,100%{transform:rotate(0)}50%{transform:rotate(-16deg)}}
+html[data-animations="off"] .mascot-btn,html[data-animations="off"] .mascot-eyes,
+html[data-animations="off"] .mascot-flipper-r,html[data-animations="off"] .mascot-flipper-l{animation:none}
+.mascot-bubble{max-width:min(320px,calc(100vw - 40px));background:var(--surface);border:2px dashed var(--border-strong);border-radius:20px 20px 20px 6px;box-shadow:var(--shadow);padding:14px 16px;animation:mascot-pop .25s var(--ease)}
+.mascot-bubble p{margin:0 0 12px;line-height:1.55;color:var(--text-2);font-weight:650}
+.mascot-actions{display:flex;flex-wrap:wrap;gap:8px}
+@keyframes mascot-pop{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
+.tour-highlight{outline:4px solid var(--accent);outline-offset:4px;border-radius:18px;box-shadow:0 0 0 8px var(--accent-soft);position:relative;z-index:55;transition:outline-color .2s}
+#tourOverlay{position:fixed;inset:auto 0 0 0;z-index:80;display:flex;justify-content:center;padding:14px;pointer-events:none}
+.tour-card{pointer-events:auto;display:flex;gap:14px;align-items:center;max-width:560px;width:100%;background:var(--surface);border:2px dashed var(--border-strong);border-radius:24px;box-shadow:var(--shadow);padding:16px 18px;animation:mascot-pop .25s var(--ease)}
+.tour-card h3{font-family:var(--font-display);margin:2px 0 6px}
+.tour-card p{margin:0;line-height:1.55;color:var(--text-2)}
+.tour-count{font-size:.8rem;font-weight:850;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.tour-seal{width:72px;height:72px;flex:0 0 72px;animation:mascot-bob 2.6s ease-in-out infinite}
+.tour-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+@media print{.mascot,#tourOverlay{display:none!important}}

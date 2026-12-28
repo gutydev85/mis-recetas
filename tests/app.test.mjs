@@ -62,7 +62,7 @@ const App = loadApp();
 const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 
 test('versión de la app', () => {
-  assert.equal(App.version, '7.9.0');
+  assert.equal(App.version, '7.10.0');
   assert.equal(App.backupVersion, 5.4);
 });
 
@@ -459,4 +459,12 @@ test('tutoriales: dos pistas, videos con créditos y progreso', () => {
   assert.match(src, /Video próximamente/);
   assert.match(src, /tutorialsDone/);
   assert.match(src, /nIZIkktPw3s/);
+});
+
+test('foquita animada, tour guiado y tutoriales en navegación opcional', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(src, /const Mascot = \{/);
+  assert.match(src, /const Tour = \{/);
+  assert.match(src, /showTutorialsNav: false/);
+  assert.match(src, /start-tour/);
 });

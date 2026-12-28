@@ -13,7 +13,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.9.0',
+  APP_VERSION: '7.10.0',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -51,6 +51,7 @@ const Icons = {
   book: I('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>'),
   cart: I('<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>'),
   calendar: I('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'),
+  grad: I('<path d="M22 9 12 4 2 9l10 5 10-5z"/><path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5"/><path d="M22 9v5"/>'),
   journal: I('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),
   gear: I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
   heart: I('<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>'),
@@ -333,6 +334,8 @@ function defaultExtras() {
     fontStyle: 'redondeada', bgStyle: 'degradado', animations: true, cardSize: 'normal',
     homeSections: { hero: true, stats: true, recent: true, favs: true, fast: true, tools: true },
     tutorialsDone: {},
+    showTutorialsNav: false,
+    mascot: true,
     startView: 'home', cookText: 'normal', photoShape: 'ancha', shadows: true,
     trash: [], planHistory: {}
   };
@@ -876,6 +879,8 @@ const Storage = {
     if (!['ancha','cuadrada','alta'].includes(ex.photoShape)) ex.photoShape = 'ancha';
     ex.shadows = ex.shadows !== false;
     if (!ex.tutorialsDone || typeof ex.tutorialsDone !== 'object') ex.tutorialsDone = {};
+    ex.showTutorialsNav = ex.showTutorialsNav === true;
+    ex.mascot = ex.mascot !== false;
     ex.fontScale = Number.isFinite(ex.fontScale)
       ? Math.max(0.85, Math.min(1.3, ex.fontScale)) : 1;
     ex.userName = cleanUserName(ex.userName);
@@ -1458,7 +1463,10 @@ const NAV = [
 ];
 function navHtml() {
   const pending = State.extras.shopping.filter(i => !i.checked).length;
-  return NAV.map(([view, label, icon]) =>
+  const items = State.extras.showTutorialsNav
+    ? NAV.slice(0, 5).concat([['tutorials', 'Tutoriales', Icons.grad]], NAV.slice(5))
+    : NAV;
+  return items.map(([view, label, icon]) =>
     '<button type="button" class="nav-item' + (State.view === view ? ' active' : '') +
     '" data-action="nav" data-view="' + view + '"' +
     (State.view === view ? ' aria-current="page"' : '') + '>' + icon +
@@ -1557,6 +1565,7 @@ function render() {
   root.innerHTML = (views[State.view] || viewHome)();
   if (!Timers.list.some(t => !t.pausedRemaining)) document.title = baseTitle();
   hydrateMedia(root);
+  Mascot.sync();
   afterRender();
 }
 function afterRender() {
@@ -2988,7 +2997,8 @@ const TUTORIALS = [
       'Si se encoge, déjala descansar 5 minutos y sigue.'],
     errors:['Usar rodillo: aplasta las burbujas del borde y queda como galleta.',
       'Estirar masa fría: se rompe y se encoge.'],
-    tip:'El borde con aire es el premio: no lo aplastes.' },
+    tip:'El borde con aire es el premio: no lo aplastes.',
+    video:{ youtube:'LLRRfQ6pk8A', canal:'Cocinando con Tobia', url:'https://www.youtube.com/watch?v=LLRRfQ6pk8A' } },
   { id:'cocina-agarre-cuchillo', track:'cocina', cat:'🔪 Cortes', icon:'🔪',
     title:'Agarre del cuchillo', sub:'La mano «garra» que protege tus dedos',
     steps:['Agarra la hoja por la base, entre pulgar e índice, no solo el mango: así controlas.',
@@ -2997,7 +3007,8 @@ const TUTORIALS = [
       'Cuchillo afilado siempre: uno sin filo resbala y corta peor.'],
     errors:['Dedos estirados sobre lo que cortas: es así como llegan los cortes.',
       'Tabla que se mueve: pon un trapo húmedo debajo.'],
-    tip:'Lento y con garra al principio; la velocidad llega sola.' },
+    tip:'Lento y con garra al principio; la velocidad llega sola.',
+    video:{ youtube:'G16i6V_D0nQ', canal:'EL CHEF Jimmy\'s Cuisine', url:'https://www.youtube.com/watch?v=G16i6V_D0nQ' } },
   { id:'cocina-cebolla', track:'cocina', cat:'🔪 Cortes', icon:'🧅',
     title:'Picar cebolla sin llorar', sub:'Y en cubos parejos',
     steps:['Corta la cebolla a la mitad por la raíz y pela cada mitad.',
@@ -3005,7 +3016,8 @@ const TUTORIALS = [
       'La raíz mantiene todo unido hasta el final.',
       'Cuchillo afilado y cebolla fría: menos gas, menos lágrimas.'],
     errors:['Cortar la raíz al principio: la cebolla se desarma en capas.'],
-    tip:'Enjuagar la cebolla picada quita el picor fuerte para ensaladas.' },
+    tip:'Enjuagar la cebolla picada quita el picor fuerte para ensaladas.',
+    video:{ youtube:'R2ym1-zp6C4', canal:'Mostrocampeon | Sushi', url:'https://www.youtube.com/watch?v=R2ym1-zp6C4' } },
   { id:'cocina-cortes', track:'cocina', cat:'🔪 Cortes', icon:'🥕',
     title:'Cortes básicos', sub:'Juliana, brunoise y mirepoix',
     steps:['Juliana: tiras finas como cerillos, para salteados y ensaladas.',
@@ -3013,7 +3025,8 @@ const TUTORIALS = [
       'Mirepoix: cubos grandes de cebolla, zanahoria y apio, base de caldos y guisos.',
       'Cortes parejos = cocción pareja: todo termina al mismo tiempo.'],
     errors:['Mezclar tamaños: lo chico se quema y lo grande queda crudo.'],
-    tip:'Primero haz láminas, luego tiras, luego cubos: siempre de lo grande a lo chico.' },
+    tip:'Primero haz láminas, luego tiras, luego cubos: siempre de lo grande a lo chico.',
+    video:{ youtube:'5MvtpLLyEUU', canal:'Chef Sergio Benito', url:'https://www.youtube.com/watch?v=5MvtpLLyEUU' } },
   { id:'cocina-sellar-carne', track:'cocina', cat:'🔥 Fuego', icon:'🥩',
     title:'Sellar carne', sub:'Costra dorada y punto justo',
     steps:['Carne seca por fuera (papel absorbente) y a temperatura ambiente 20 minutos.',
@@ -3022,7 +3035,8 @@ const TUTORIALS = [
       'Reposa 5-10 minutos antes de cortar para que los jugos se queden dentro.'],
     errors:['Sartén tibia o carne mojada: se cuece en su jugo y no dora.',
       'Cortarla apenas sale: el jugo se escapa a la tabla.'],
-    tip:'El dorado es sabor: si no suena al tocar la sartén, aún no está caliente.' },
+    tip:'El dorado es sabor: si no suena al tocar la sartén, aún no está caliente.',
+    video:{ youtube:'XUVZYnB2O44', canal:'Marso Kitchen', url:'https://www.youtube.com/watch?v=XUVZYnB2O44' } },
   { id:'cocina-saltear', track:'cocina', cat:'🔥 Fuego', icon:'🥦',
     title:'Saltear verduras', sub:'Fuego alto, poco tiempo, mucho color',
     steps:['Todo cortado parejo y seco antes de encender el fuego.',
@@ -3031,7 +3045,8 @@ const TUTORIALS = [
       'Deben quedar brillantes y crujientes, no aguadas.'],
     errors:['Amontonar todo: baja la temperatura y se cuecen al vapor.',
       'Salar al principio: sueltan agua y pierden el dorado.'],
-    tip:'Lo más duro primero (zanahoria), lo delicado al final (hojas verdes).' },
+    tip:'Lo más duro primero (zanahoria), lo delicado al final (hojas verdes).',
+    video:{ youtube:'bDdX7Q1YzIc', canal:'Paulina Cocina', url:'https://www.youtube.com/watch?v=bDdX7Q1YzIc' } },
   { id:'cocina-freir', track:'cocina', cat:'🔥 Fuego', icon:'🍟',
     title:'Freír sin que salpique', sub:'Temperatura y sequedad, las dos claves',
     steps:['Alimento seco por fuera: el agua en aceite caliente es la que salta.',
@@ -3040,7 +3055,8 @@ const TUTORIALS = [
       'Escurre sobre rejilla, no sobre papel: el papel lo humedece.'],
     errors:['Aceite frío: el alimento absorbe grasa y queda pesado.',
       'Tapar la sartén: el vapor condensa y gotea al aceite.'],
-    tip:'Sal apenas salga del aceite: se pega mejor en caliente.' },
+    tip:'Sal apenas salga del aceite: se pega mejor en caliente.',
+    video:{ youtube:'oGvLXReAXso', canal:'Chef Oropeza', url:'https://www.youtube.com/watch?v=oGvLXReAXso' } },
   { id:'cocina-crema-batida', track:'cocina', cat:'🍰 Repostería', icon:'🍦',
     title:'Crema batida en su punto', sub:'Sin pasarse a mantequilla',
     steps:['Crema, bol y batidor bien fríos; si puedes, bol sobre hielo.',
@@ -3048,7 +3064,8 @@ const TUTORIALS = [
       'Para en picos suaves o firmes según la receta: la punta se dobla o se sostiene.',
       'Si te pasas un poco, incorpora un chorrito de crema líquida a mano.'],
     errors:['Seguir batiendo «por si acaso»: en segundos se corta y se hace mantequilla.'],
-    tip:'La crema sigue espesando un poco al reposar: para un punto antes.' },
+    tip:'La crema sigue espesando un poco al reposar: para un punto antes.',
+    video:{ youtube:'aLi9IzwmDIE', canal:'Anna recetasfaciles', url:'https://www.youtube.com/watch?v=aLi9IzwmDIE' } },
   { id:'cocina-bano-maria', track:'cocina', cat:'🍰 Repostería', icon:'🍫',
     title:'Baño maría', sub:'Chocolate fundido sin que se corte',
     steps:['Bol sobre una olla con agua caliente, sin que el bol toque el agua.',
@@ -3056,7 +3073,8 @@ const TUTORIALS = [
       'Remueve el chocolate de vez en cuando hasta que casi se funda y retira: el calor residual termina.',
       'Ni una gota de agua dentro del chocolate: se apelmaza al instante.'],
     errors:['Agua hirviendo tocando el bol: el chocolate se quema y amarga.'],
-    tip:'Si se apelmazó por agua, una cucharadita de aceite caliente a veces lo rescata.' },
+    tip:'Si se apelmazó por agua, una cucharadita de aceite caliente a veces lo rescata.',
+    video:{ youtube:'L-royRinwVw', canal:'Nestlé Cocina España', url:'https://www.youtube.com/watch?v=L-royRinwVw' } },
   { id:'cocina-desmoldar', track:'cocina', cat:'🍰 Repostería', icon:'🎂',
     title:'Desmoldar sin romper', sub:'Pasteles enteros, sin dramas',
     steps:['Engrasa y enharina el molde, o usa papel encerado en el fondo.',
@@ -3064,7 +3082,8 @@ const TUTORIALS = [
       'Pasa un cuchillo fino por el borde y voltea sobre una rejilla con un golpe seco.',
       'Si se resiste, paño caliente y húmedo bajo el molde unos segundos.'],
     errors:['Desmoldar hirviendo de impaciencia: la miga aún no se asienta.'],
-    tip:'El papel en el fondo es el seguro de vida de cualquier pastel.' },
+    tip:'El papel en el fondo es el seguro de vida de cualquier pastel.',
+    video:{ youtube:'mZ8Cb4I_Hlk', canal:'My Karamelli', url:'https://www.youtube.com/watch?v=mZ8Cb4I_Hlk' } },
   { id:'cocina-roux', track:'cocina', cat:'🥘 Salsas y fondos', icon:'🥘',
     title:'Roux sin grumos', sub:'La base de la bechamel',
     steps:['Derrite mantequilla y añade la misma cantidad de harina, removiendo.',
@@ -3072,7 +3091,8 @@ const TUTORIALS = [
       'Añade la leche fría poco a poco, batiendo sin parar: líquido frío sobre roux caliente no hace grumos.',
       'Hierve suave unos minutos hasta que nape la cuchara.'],
     errors:['Echar toda la leche de golpe sin batir: grumos seguros.'],
-    tip:'Roux claro para bechamel, dorado para salsas oscuras: el color es sabor.' },
+    tip:'Roux claro para bechamel, dorado para salsas oscuras: el color es sabor.',
+    video:{ youtube:'hKS4_eg83IY', canal:'LA COCINA DE LILA', url:'https://www.youtube.com/watch?v=hKS4_eg83IY' } },
   { id:'cocina-reducir', track:'cocina', cat:'🥘 Salsas y fondos', icon:'🍯',
     title:'Reducir una salsa', sub:'Hasta que nape la cuchara',
     steps:['Fuego medio y sartén ancha: más superficie, evaporación más rápida.',
@@ -3080,7 +3100,8 @@ const TUTORIALS = [
       'Está lista cuando pasas el dedo por la cuchara y la marca se mantiene.',
       'Sazona al final: al reducir, la sal se concentra.'],
     errors:['Salar al principio y reducir mucho: queda salada sin remedio.'],
-    tip:'Un chorrito de agua rescata una salsa que se pasó de reducción.' },
+    tip:'Un chorrito de agua rescata una salsa que se pasó de reducción.',
+    video:{ youtube:'4BS3s2pVOh8', canal:'After Covid [ the food channnel ]', url:'https://www.youtube.com/watch?v=4BS3s2pVOh8' } },
   { id:'cocina-caldo', track:'cocina', cat:'🥘 Salsas y fondos', icon:'🍲',
     title:'Caldo casero básico', sub:'Con lo que ya tienes en casa',
     steps:['Huesos o carcasa, cebolla, zanahoria, apio y hierbas; cubre con agua fría.',
@@ -3089,7 +3110,8 @@ const TUTORIALS = [
       'Guarda en porciones en el congelador: oro líquido para sopas y arroces.'],
     errors:['Hervir fuerte: el caldo se enturbia y sabe a grasa.',
       'Salar mucho: el caldo es base, la sal va en el plato final.'],
-    tip:'Guarda recortes de verduras en una bolsa en el congelador y el caldo sale gratis.' }
+    tip:'Guarda recortes de verduras en una bolsa en el congelador y el caldo sale gratis.',
+    video:{ youtube:'c4CrpSv-R14', canal:'La Caupona', url:'https://www.youtube.com/watch?v=c4CrpSv-R14' } }
 ];
 function tutorialDone() {
   const d = State.extras.tutorialsDone;
@@ -3109,7 +3131,9 @@ function viewTutorials() {
     '<div class="tutorial-progress" role="progressbar" aria-valuenow="' + doneCount + '" aria-valuemax="' + total + '">' +
     '<span style="width:' + (total ? Math.round(doneCount * 100 / total) : 0) + '%"></span></div>' +
     '<p class="tutorial-progress-label">' + doneCount + ' de ' + total + ' tutoriales completados' +
-    (doneCount === total && total ? ' · ¡Lo lograste todo! 🎉' : '') + '</p></div></section>';
+    (doneCount === total && total ? ' · ¡Lo lograste todo! 🎉' : '') + '</p>' +
+    '<p style="margin-top:12px"><button type="button" class="btn btn-primary" data-action="start-tour">' +
+    '▶ Empezar el tutorial guiado de la app</button></p></div></section>';
   for (const track of TUTORIAL_TRACKS) {
     const items = TUTORIALS.filter(t => t.track === track.id);
     h += '<section class="section"><div class="section-head"><h2>' + track.icon + ' ' + esc(track.title) + '</h2></div>' +
@@ -3149,6 +3173,140 @@ function viewTutorials() {
     esc(AI_CREDIT) + ' · Mi Recetario v' + CONFIG.APP_VERSION + '</p></div>';
   return h;
 }
+
+
+/* ================= Foquita ayudante animada ================= */
+const MASCOT_TIPS = [
+  '¿Sin ideas? En el inicio, «Sorpréndeme» elige una receta por ti 🎲',
+  'En Recetas escribe los ingredientes que tienes y te digo qué puedes cocinar 🧺',
+  'Al cocinar, los pasos con tiempo traen su propio temporizador ⏲️',
+  'La compra se ordena por pasillo para que no des vueltas en la tienda 🛒',
+  'Exporta un respaldo de vez en cuando: tus recetas viven en tu dispositivo 💾',
+  'Activa la voz en Ajustes y di «siguiente» con las manos llenas de harina 🎤',
+  'Claras a punto de nieve: bol sin grasa y picos firmes 🥚',
+  'La sal de la salsa se ajusta al final, cuando ya redujo 🍯'
+];
+const Mascot = {
+  tipIndex: 0, bubbleOpen: false,
+  svg() {
+    return '<svg viewBox="0 0 120 120" class="mascot-svg" aria-hidden="true">' +
+      '<ellipse cx="60" cy="86" rx="34" ry="28" fill="#8fa3ad"/>' +
+      '<ellipse cx="60" cy="92" rx="22" ry="19" fill="#fdf3e3"/>' +
+      '<path class="mascot-flipper-l" d="M28 82 q-16 4 -18 18 q12 6 22 -4 z" fill="#7d939f"/>' +
+      '<path class="mascot-flipper-r" d="M92 82 q16 4 18 18 q-12 6 -22 -4 z" fill="#7d939f"/>' +
+      '<circle cx="60" cy="48" r="30" fill="#a7bcc4"/>' +
+      '<ellipse cx="60" cy="58" rx="16" ry="12" fill="#fdf3e3"/>' +
+      '<circle cx="42" cy="56" r="5" fill="#f6b8c1" opacity=".8"/>' +
+      '<circle cx="78" cy="56" r="5" fill="#f6b8c1" opacity=".8"/>' +
+      '<g class="mascot-eyes"><circle cx="49" cy="46" r="3.6" fill="#33302b"/><circle cx="71" cy="46" r="3.6" fill="#33302b"/>' +
+      '<circle cx="50.4" cy="44.6" r="1.2" fill="#fff"/><circle cx="72.4" cy="44.6" r="1.2" fill="#fff"/></g>' +
+      '<ellipse cx="60" cy="54" rx="4.4" ry="3.2" fill="#5b4a3f"/>' +
+      '<path d="M60 57 q0 4 -5 4 M60 57 q0 4 5 4" stroke="#5b4a3f" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M40 30 a13 11 0 0 1 8-13 a15 12 0 0 1 24 0 a13 11 0 0 1 8 13 z" fill="#fff"/>' +
+      '<rect x="40" y="28" width="40" height="9" rx="4" fill="#fff" stroke="#ead9c2"/>' +
+      '<path d="M52 66 q8 6 16 0 l-3 10 q-5 3 -10 0 z" fill="#e8836b"/>' +
+      '</svg>';
+  },
+  ensure() {
+    let el = byId('mascot');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'mascot'; el.className = 'mascot'; el.hidden = true;
+      el.innerHTML = '<div class="mascot-bubble" id="mascotBubble" hidden></div>' +
+        '<button type="button" class="mascot-btn" data-action="mascot" ' +
+        'aria-label="Foquita ayudante: consejos y tutoriales">' + this.svg() + '</button>';
+      document.body.appendChild(el);
+    }
+    return el;
+  },
+  sync() {
+    const el = this.ensure();
+    el.hidden = State.extras.mascot === false;
+  },
+  hideBubble() {
+    const b = byId('mascotBubble');
+    if (b) b.hidden = true;
+    this.bubbleOpen = false;
+  },
+  tap() {
+    const b = byId('mascotBubble');
+    if (!b) return;
+    if (this.bubbleOpen) { this.hideBubble(); return; }
+    this.bubbleOpen = true;
+    b.hidden = false;
+    b.innerHTML = '<p id="mascotTip">' + esc(MASCOT_TIPS[this.tipIndex % MASCOT_TIPS.length]) + '</p>' +
+      '<div class="mascot-actions">' +
+      '<button type="button" class="btn btn-primary btn-small" data-action="mascot-tutorials">🎓 Tutoriales</button>' +
+      '<button type="button" class="btn btn-soft btn-small" data-action="mascot-tip">Otro consejo</button>' +
+      '<button type="button" class="btn btn-ghost btn-small" data-action="mascot-hide">Ocultar</button></div>';
+  },
+  tip(next) {
+    if (next) this.tipIndex++;
+    const t = byId('mascotTip');
+    if (t) t.textContent = MASCOT_TIPS[this.tipIndex % MASCOT_TIPS.length];
+  }
+};
+
+/* ================= Tutorial guiado de la app ================= */
+const TOUR_STEPS = [
+  { view:'home', sel:'.hero', title:'¡Hola! Soy tu foquita 🦭',
+    text:'Este es tu inicio: aquí ves la receta destacada, tus recientes y accesos rápidos. Te enseño la app en un minuto.' },
+  { view:'home', sel:'[data-action="new-recipe"]', title:'Crea tu primera receta',
+    text:'Con este botón añades una receta con foto, ingredientes y pasos. El borrador se guarda solo.' },
+  { view:'recipes', sel:'.search-box', title:'Tus recetas',
+    text:'Busca sin preocuparte por los acentos y filtra por categoría o favoritas. Abajo puedes decir qué ingredientes tienes y te sugiero qué cocinar.' },
+  { view:'shopping', sel:null, title:'Lista de compras',
+    text:'Añade ingredientes desde cualquier receta: se suman sin duplicar y se ordenan por pasillo de la tienda.' },
+  { view:'planner', sel:null, title:'Tu semana',
+    text:'Planea qué cocinar cada día y genera la compra de toda la semana de una vez.' },
+  { view:'settings', sel:null, title:'Ajustes a tu manera',
+    text:'Color, interfaz, voz, nube opcional y la foquita se configuran aquí. También puedes mostrar Tutoriales en la navegación.' },
+  { view:'tutorials', sel:'.tutorial-hero', title:'Y aquí, a aprender 🎓',
+    text:'Guías de la app y técnicas de cocina con video. Marca cada tutorial como completado y mira tu progreso. ¡A cocinar!' }
+];
+const Tour = {
+  i: 0,
+  start() { this.i = 0; this.show(); },
+  end() {
+    const el = byId('tourOverlay');
+    if (el) el.remove();
+    document.querySelectorAll('.tour-highlight').forEach(n => n.classList.remove('tour-highlight'));
+  },
+  show() {
+    const step = TOUR_STEPS[this.i];
+    if (!step) { this.end(); return; }
+    if (State.view !== step.view) goView(step.view);
+    requestAnimationFrame(() => {
+      document.querySelectorAll('.tour-highlight').forEach(n => n.classList.remove('tour-highlight'));
+      let target = null;
+      if (step.sel) {
+        target = Array.from(document.querySelectorAll(step.sel))
+          .find(n => n.offsetParent !== null) || document.querySelector(step.sel);
+      }
+      if (target) {
+        target.classList.add('tour-highlight');
+        target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+      let el = byId('tourOverlay');
+      if (!el) { el = document.createElement('div'); el.id = 'tourOverlay'; document.body.appendChild(el); }
+      const last = this.i === TOUR_STEPS.length - 1;
+      el.innerHTML = '<div class="tour-card" role="dialog" aria-label="Tutorial guiado">' +
+        '<div class="tour-seal">' + Mascot.svg() + '</div><div class="grow">' +
+        '<p class="tour-count">Paso ' + (this.i + 1) + ' de ' + TOUR_STEPS.length + '</p>' +
+        '<h3>' + esc(step.title) + '</h3><p>' + esc(step.text) + '</p>' +
+        '<div class="tour-actions">' +
+        (this.i > 0 ? '<button type="button" class="btn btn-soft btn-small" id="tourBack">Atrás</button>' : '') +
+        '<button type="button" class="btn btn-primary btn-small" id="tourNext">' +
+        (last ? '¡A cocinar! 🎉' : 'Siguiente') + '</button>' +
+        '<button type="button" class="btn btn-ghost btn-small" id="tourSkip">Saltar</button>' +
+        '</div></div></div>';
+      byId('tourNext').addEventListener('click', () => { this.i++; this.show(); });
+      const back = byId('tourBack');
+      if (back) back.addEventListener('click', () => { this.i--; this.show(); });
+      byId('tourSkip').addEventListener('click', () => this.end());
+    });
+  }
+};
 
 /* ================= Vista: ajustes ================= */
 function viewSettings() {
@@ -3226,6 +3384,8 @@ function viewSettings() {
       ((State.extras.cookText||'normal') === v ? ' class="active"' : '') + '>' + l + '</button>').join('') +
     '</div></div>' +
     switchRow('shadows', 'Sombras', 'Profundidad suave en tarjetas y botones', State.extras.shadows !== false) +
+    switchRow('tutorials-nav', 'Tutoriales en la navegación', 'Muestra Tutoriales junto a Inicio, Recetas, Compras y Semana. Apagado por defecto: también está en Herramientas.', State.extras.showTutorialsNav === true) +
+    switchRow('mascot', 'Foquita ayudante', 'Tu amiga animada en la esquina, con consejos y acceso a los tutoriales', State.extras.mascot !== false) +
     '<div class="field" style="margin-top:14px"><label>Secciones del inicio</label>' +
     [['hero','Receta destacada'],['stats','Estadísticas'],['recent','Recientes'],
      ['favs','Favoritas'],['fast','Rápidas'],['tools','Herramientas']].map(([k,l]) =>
@@ -4890,6 +5050,11 @@ async function handleActionClick(e) {
       if (!found) Toast.show('Ya tienes la última versión disponible (v' + CONFIG.APP_VERSION + ')', Icons.check);
       break;
     }
+    case 'start-tour': Tour.start(); break;
+    case 'mascot': Mascot.tap(); break;
+    case 'mascot-tip': Mascot.tip(true); break;
+    case 'mascot-tutorials': Mascot.hideBubble(); goView('tutorials'); break;
+    case 'mascot-hide': State.extras.mascot = false; Storage.save(); Mascot.sync(); Toast.show('Foquita oculta: vuelve a traerla en Ajustes → Apariencia', Icons.check); break;
     case 'tutorial-video': {
       const box = el.closest('.tutorial-video');
       if (box) box.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' +
@@ -4942,6 +5107,8 @@ async function handleActionClick(e) {
       if (key === 'sound') AudioEngine.enabled = !now;
       if (key === 'animations') { State.extras.animations = !now; applyAppearance(); Storage.save(); }
       if (key === 'shadows') { State.extras.shadows = !now; applyAppearance(); Storage.save(); }
+      if (key === 'tutorials-nav') { State.extras.showTutorialsNav = !now; Storage.save(); }
+      if (key === 'mascot') { State.extras.mascot = !now; Storage.save(); Mascot.sync(); }
       if (key.startsWith('home-')) {
         State.extras.homeSections = State.extras.homeSections || {};
         State.extras.homeSections[key.slice(5)] = !now; Storage.save();
