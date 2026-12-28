@@ -1,5 +1,10 @@
 # Cambios
 
+## v7.15.0
+
+- Tutoriales separados en tres apartados: Usa la app, Aprende a cocinar y Repostería (bases dulces, masas dulces y postres), con su filtro propio.
+- Foquita: corazón bien centrado en el tazón y batidor de mano de globo bien dibujado.
+
 ## v7.14.0
 
 - Videos verificados en 49 de los 50 tutoriales nuevos (67 de 68 técnicas con video y créditos); «Leer la receta completa» queda con guía escrita.

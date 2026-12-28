@@ -62,7 +62,7 @@ const App = loadApp();
 const eq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 
 test('versión de la app', () => {
-  assert.equal(App.version, '7.14.0');
+  assert.equal(App.version, '7.15.0');
   assert.equal(App.backupVersion, 5.4);
 });
 
@@ -491,4 +491,10 @@ test('76 tutoriales y video que se detiene al cerrar', () => {
   assert.equal((src.match(/id:'(cocina|app)-/g) || []).length, 76);
   assert.match(src, /stopTutorialVideo/);
   assert.match(src, /mascot-whisk/);
+});
+
+test('repostería como apartado propio', () => {
+  const src = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(src, /id: 'reposteria'/);
+  assert.ok((src.match(/track:'reposteria'/g) || []).length >= 10);
 });

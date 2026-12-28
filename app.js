@@ -13,7 +13,7 @@
 /* ================= Configuración ================= */
 const CONFIG = {
   VERSION: 5.4, // versión del formato de respaldo (compatibilidad)
-  APP_VERSION: '7.14.0',
+  APP_VERSION: '7.15.0',
   STORAGE_KEYS: {
     categories: 'mr_categories', recipes: 'mr_recipes', timer: 'mr_timer_state',
     sound: 'mr_sound_enabled', useFileStorage: 'mr_use_fs', attempts: 'mr_attempts',
@@ -2878,7 +2878,8 @@ function trashSettingsHtml() {
 /* ================= Vista: tutoriales ================= */
 const TUTORIAL_TRACKS = [
   { id: 'app', icon: '📱', title: 'Usa la app', sub: 'Guías cortas para sacarle jugo a Mi Recetario' },
-  { id: 'cocina', icon: '🍳', title: 'Aprende a cocinar', sub: 'Técnicas paso a paso, con video cuando lo hay' }
+  { id: 'cocina', icon: '🍳', title: 'Aprende a cocinar', sub: 'Técnicas saladas paso a paso, con video' },
+  { id: 'reposteria', icon: '🧁', title: 'Repostería', sub: 'Dulces, masas y postres con la foquita' }
 ];
 /* Cada tutorial: id, pista, categoría, icono, título, resumen, pasos,
    errores comunes, consejo de la foquita y, si Foca ya eligió video,
@@ -2947,7 +2948,7 @@ const TUTORIALS = [
     errors:['Reportar sin decir en qué pantalla pasó: cuéntanos el paso a paso y lo encontramos antes.'],
     tip:'Las ideas de quienes cocinan con la app son las que mejor quedan.' },
 
-  { id:'cocina-mezclar-batir', track:'cocina', cat:'🥄 Básicos', icon:'🥄',
+  { id:'cocina-mezclar-batir', track:'reposteria', cat:'🧁 Bases dulces', icon:'🥄',
     title:'Mezclar, batir y mezclar de forma envolvente', sub:'La diferencia que decide si esponja o no',
     steps:['Mezclar es unir ingredientes hasta repartirlos de forma uniforme, sin meter aire: cuchara, tenedor o batidora a baja velocidad.',
       'Batir es trabajar con energía para incorporar aire y dar volumen, como al cremar mantequilla con azúcar.',
@@ -2957,7 +2958,7 @@ const TUTORIALS = [
       'Usar la batidora para envolver: su movimiento circular deshace el aire ganado.'],
     tip:'Si la receta dice «envolvente», piensa en abrazar la mezcla, no en revolverla.',
     video:{ youtube:'nIZIkktPw3s', canal:'Club de Reposteria', url:'https://www.youtube.com/watch?v=nIZIkktPw3s' } },
-  { id:'cocina-claras-nieve', track:'cocina', cat:'🥄 Básicos', icon:'🥚',
+  { id:'cocina-claras-nieve', track:'reposteria', cat:'🧁 Bases dulces', icon:'🥚',
     title:'Montar claras a punto de nieve', sub:'Picos firmes sin que se corte',
     steps:['Bol y batidor limpios y sin nada de grasa; una gota de yema arruina el montado.',
       'Empieza a batir a velocidad media hasta que espume; añade una pizca de sal o unas gotas de limón.',
@@ -3065,7 +3066,7 @@ const TUTORIALS = [
       'Tapar la sartén: el vapor condensa y gotea al aceite.'],
     tip:'Sal apenas salga del aceite: se pega mejor en caliente.',
     video:{ youtube:'oGvLXReAXso', canal:'Chef Oropeza', url:'https://www.youtube.com/watch?v=oGvLXReAXso' } },
-  { id:'cocina-crema-batida', track:'cocina', cat:'🍰 Repostería', icon:'🍦',
+  { id:'cocina-crema-batida', track:'reposteria', cat:'🍰 Repostería', icon:'🍦',
     title:'Crema batida en su punto', sub:'Sin pasarse a mantequilla',
     steps:['Crema, bol y batidor bien fríos; si puedes, bol sobre hielo.',
       'Bate a velocidad media y añade el azúcar cuando empiece a espesar.',
@@ -3074,7 +3075,7 @@ const TUTORIALS = [
     errors:['Seguir batiendo «por si acaso»: en segundos se corta y se hace mantequilla.'],
     tip:'La crema sigue espesando un poco al reposar: para un punto antes.',
     video:{ youtube:'aLi9IzwmDIE', canal:'Anna recetasfaciles', url:'https://www.youtube.com/watch?v=aLi9IzwmDIE' } },
-  { id:'cocina-bano-maria', track:'cocina', cat:'🍰 Repostería', icon:'🍫',
+  { id:'cocina-bano-maria', track:'reposteria', cat:'🍰 Repostería', icon:'🍫',
     title:'Baño maría', sub:'Chocolate fundido sin que se corte',
     steps:['Bol sobre una olla con agua caliente, sin que el bol toque el agua.',
       'Fuego bajo: el vapor basta; el agua no debe hervir fuerte.',
@@ -3083,7 +3084,7 @@ const TUTORIALS = [
     errors:['Agua hirviendo tocando el bol: el chocolate se quema y amarga.'],
     tip:'Si se apelmazó por agua, una cucharadita de aceite caliente a veces lo rescata.',
     video:{ youtube:'L-royRinwVw', canal:'Nestlé Cocina España', url:'https://www.youtube.com/watch?v=L-royRinwVw' } },
-  { id:'cocina-desmoldar', track:'cocina', cat:'🍰 Repostería', icon:'🎂',
+  { id:'cocina-desmoldar', track:'reposteria', cat:'🍰 Repostería', icon:'🎂',
     title:'Desmoldar sin romper', sub:'Pasteles enteros, sin dramas',
     steps:['Engrasa y enharina el molde, o usa papel encerado en el fondo.',
       'Deja entibiar 10-15 minutos: recién salido se rompe, frío se pega.',
@@ -3185,7 +3186,7 @@ const TUTORIALS = [
     errors:["Agua hirviendo fuerte: la clara se deshilacha por toda la olla."],
     tip:"Huevo fresco = clara que se recoge sola.",
     video:{ youtube:"BNtlAcMkqmw", canal:"Senza Nervi Cocina", url:'https://www.youtube.com/watch?v=BNtlAcMkqmw' } },
-  { id:'cocina-masa-quebrada', track:'cocina', cat:"🍞 Masas", icon:"🥧",
+  { id:'cocina-masa-quebrada', track:'reposteria', cat:'🥧 Masas dulces', icon:"🥧",
     title:"Masa quebrada", sub:"Para tartas que se deshacen en la boca",
     steps:["Mantequilla fría en cubos, harina y sal: frota hasta parecer arena.", "Añade agua helada de a cucharadas, solo hasta que una.", "Reposa 30 minutos en frío antes de estirar."],
     errors:["Amasar de más: se desarrolla el gluten y queda dura."],
@@ -3197,7 +3198,7 @@ const TUTORIALS = [
     errors:["Estirar sin reposo: se encogen como liga."],
     tip:"Guárdalas en un trapo: el vapor las mantiene suaves.",
     video:{ youtube:"d-g4RNDqgmc", canal:"Anna recetasfaciles", url:'https://www.youtube.com/watch?v=d-g4RNDqgmc' } },
-  { id:'cocina-panqueques-esponjosos', track:'cocina', cat:"🍞 Masas", icon:"🥞",
+  { id:'cocina-panqueques-esponjosos', track:'reposteria', cat:'🥧 Masas dulces', icon:"🥞",
     title:"Panqueques esponjosos", sub:"Altos, dorados y sin grumos secos",
     steps:["Mezcla secos y líquidos por separado; une con pocos movimientos.", "Grumos pequeños están bien: batir de más los hace gomosos.", "Voltea cuando salgan burbujas y los bordes se vean secos."],
     errors:["Aplastar con la espátula: adiós esponjosidad."],
@@ -3209,7 +3210,7 @@ const TUTORIALS = [
     errors:["Taparla hermética: necesita respirar un poco."],
     tip:"Huele ácido y frutal cuando está sana; si huele a quitaesmalte, tiene hambre.",
     video:{ youtube:"olcMI5fqUVo", canal:"Enharinado", url:'https://www.youtube.com/watch?v=olcMI5fqUVo' } },
-  { id:'cocina-hojaldre-sin-miedo', track:'cocina', cat:"🍞 Masas", icon:"🧈",
+  { id:'cocina-hojaldre-sin-miedo', track:'reposteria', cat:'🥧 Masas dulces', icon:"🧈",
     title:"Hojaldre sin miedo", sub:"Capas que se separan al hornear",
     steps:["Todo frío: masa, mantequilla y hasta el rodillo si puedes.", "Dobla en tres, gira, estira y repite; enfría entre vueltas.", "Horno bien caliente para que el vapor levante las capas."],
     errors:["Trabajar con la mantequilla blanda: las capas se fusionan."],
@@ -3377,25 +3378,25 @@ const TUTORIALS = [
     errors:["Cocinarlos «por seguridad» 5 minutos: quedan de goma."],
     tip:"Sécalos bien o se cuecen en su agua.",
     video:{ youtube:"6Q5pzzBkI7Y", canal:"Deck & Dish", url:'https://www.youtube.com/watch?v=6Q5pzzBkI7Y' } },
-  { id:'cocina-galletas-perfectas', track:'cocina', cat:"🍰 Repostería", icon:"🍪",
+  { id:'cocina-galletas-perfectas', track:'reposteria', cat:"🍰 Repostería", icon:"🍪",
     title:"Galletas perfectas", sub:"Bordes dorados, centro suave",
     steps:["Mantequilla a temperatura ambiente, no derretida.", "Enfría la masa 30 minutos: se expanden menos.", "Saca cuando el centro aún se vea suave; termina fuera del horno."],
     errors:["Hornear hasta que se vean «listas»: ya se pasaron."],
     tip:"Una pizca de sal encima realza el chocolate.",
     video:{ youtube:"-wqzSzEQMnM", canal:"Cuk-it!", url:'https://www.youtube.com/watch?v=-wqzSzEQMnM' } },
-  { id:'cocina-merengue-estable', track:'cocina', cat:"🍰 Repostería", icon:"🍥",
+  { id:'cocina-merengue-estable', track:'reposteria', cat:"🍰 Repostería", icon:"🍥",
     title:"Merengue estable", sub:"Brillante y que no llora",
     steps:["Claras a temperatura ambiente, bol sin grasa.", "Azúcar de a poco, cuando ya espumaron.", "Bate hasta picos firmes y brillantes, sin pasarte."],
     errors:["Azúcar toda de golpe: no monta igual."],
     tip:"Una cucharadita de maicena ayuda en días húmedos.",
     video:{ youtube:"bYV7Bxbj9b0", canal:"Enpasapalos Educa", url:'https://www.youtube.com/watch?v=bYV7Bxbj9b0' } },
-  { id:'cocina-glaseado-de-queso-crema', track:'cocina', cat:"🍰 Repostería", icon:"🧁",
+  { id:'cocina-glaseado-de-queso-crema', track:'reposteria', cat:"🍰 Repostería", icon:"🧁",
     title:"Glaseado de queso crema", sub:"Firme para decorar",
     steps:["Queso crema y mantequilla a temperatura ambiente.", "Azúcar glass tamizada, de a poco.", "Si queda suave, 20 minutos de frío lo firman."],
     errors:["Batir de más: se aguada."],
     tip:"Unas gotas de limón equilibran lo dulce.",
     video:{ youtube:"s_nn01THMIo", canal:"ladulcepedia", url:'https://www.youtube.com/watch?v=s_nn01THMIo' } },
-  { id:'cocina-levaduras-sin-confusion', track:'cocina', cat:"🍰 Repostería", icon:"🍞",
+  { id:'cocina-levaduras-sin-confusion', track:'reposteria', cat:"🍰 Repostería", icon:"🍞",
     title:"Levaduras sin confusión", sub:"Seca, fresca e instantánea",
     steps:["La instantánea va directo a la harina.", "La seca activa se despierta en agua tibia con azúcar.", "7 g de seca ≈ 21 g de fresca para 500 g de harina."],
     errors:["Agua caliente para «despertarla rápido»: la matas."],
@@ -3430,7 +3431,7 @@ function tutorialAchievements(done, doneCount, total) {
     ['🌱 Primer paso', doneCount >= 1],
     ['🔥 En racha (5)', doneCount >= 5],
     ['📱 Domina la app', trackDone('app')],
-    ['🍳 Manos a la obra (9 técnicas)', TUTORIALS.filter(t => t.track === 'cocina' && done[t.id]).length >= 9],
+    ['🍳 Manos a la obra (9 técnicas)', TUTORIALS.filter(t => t.track !== 'app' && done[t.id]).length >= 9],
     ['🏆 Foquita chef', doneCount === total]
   ];
   const next3 = TUTORIALS.filter(t => !done[t.id]).slice(0, 3);
@@ -3483,7 +3484,7 @@ function viewTutorials() {
     '<input type="search" id="tutSearch" placeholder="Buscar un tutorial… (ej. cebolla, nube, amasado)" value="' +
     esc(State.tutSearch || '') + '" aria-label="Buscar tutoriales" autocomplete="off"></div>' +
     '<div class="chip-row" role="group" aria-label="Pista">' +
-    [['all','Todos'],['app','📱 Usa la app'],['cocina','🍳 Aprende a cocinar']].map(([v,l]) =>
+    [['all','Todos'],['app','📱 Usa la app'],['cocina','🍳 Cocina'],['reposteria','🧁 Repostería']].map(([v,l]) =>
       '<button type="button" class="chip' + (State.tutTrack === v ? ' active' : '') +
       '" data-action="tut-track" data-track="' + v + '">' + l + '</button>').join('') + '</div>' +
     '<div class="chip-row" role="group" aria-label="Filtro">' +
@@ -3638,11 +3639,12 @@ const Mascot = {
       '<path d="M34 28 q-4 -16 10 -18 q2 -8 12 -8 q10 0 12 8 q14 2 10 18 q-22 -6 -44 0 z" fill="#fff" stroke="#5b4a3f" stroke-width="2.4" stroke-linejoin="round"/>' +
       '<path d="M44 18 q12 6 24 0" stroke="#5b4a3f" stroke-width="2" fill="none" stroke-linecap="round"/>' +
       '<path class="mascot-flipper-l" d="M36 78 q-16 2 -18 16 q10 8 22 0 z" fill="#a7b4ba" stroke="#5b4a3f" stroke-width="2.2"/>' +
-      '<g class="mascot-whisk"><rect x="12" y="48" width="8" height="20" rx="4" fill="#d9a066" stroke="#5b4a3f" stroke-width="2.2" transform="rotate(24 16 58)"/>' +
-      '<path d="M20 66 q-10 16 2 28 M25 64 q-3 18 7 28 M30 62 q5 16 12 24" stroke="#5b4a3f" stroke-width="3" fill="none" stroke-linecap="round"/></g>' +
+      '<g class="mascot-whisk"><rect x="10" y="44" width="8" height="20" rx="4" fill="#d9a066" stroke="#5b4a3f" stroke-width="2.2" transform="rotate(28 14 54)"/>' +
+      '<path d="M19 62 C8 72 10 90 24 96 C38 90 40 72 29 62" fill="none" stroke="#5b4a3f" stroke-width="2.6" stroke-linecap="round"/>' +
+      '<path d="M21 62 C16 74 18 88 24 96 M27 62 C32 74 30 88 24 96 M24 62 L24 96" fill="none" stroke="#5b4a3f" stroke-width="2.2" stroke-linecap="round"/></g>' +
       '<path d="M14 92 h52 q-2 18 -26 18 q-24 0 -26 -18 z" fill="#f0a8a0" stroke="#5b4a3f" stroke-width="2.4"/>' +
       '<ellipse cx="40" cy="92" rx="26" ry="5" fill="#fdf3e3" stroke="#5b4a3f" stroke-width="2"/>' +
-      '<path d="M40 104 c-6 -6 -14 1 -7 7 l7 5 7 -5 c7 -6 -1 -13 -7 -7z" fill="#c96f5a"/>' +
+      '<path d="M40 99 c-2.2 -3.4 -8 -3 -8 1.2 c0 3.4 4.4 5.6 8 8.4 c3.6 -2.8 8 -5 8 -8.4 c0 -4.2 -5.8 -4.6 -8 -1.2z" fill="#c96f5a"/>' +
       '<path class="mascot-flipper-r" d="M84 80 q16 4 14 18 q-12 6 -22 -4 z" fill="#a7b4ba" stroke="#5b4a3f" stroke-width="2.2"/>' +
       '</svg>';
   },
